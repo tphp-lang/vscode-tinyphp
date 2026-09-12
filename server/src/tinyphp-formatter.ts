@@ -31,6 +31,9 @@ export function formatRange(document: TextDocument, range: Range, options: Forma
 // 使用 \x00 (NUL) 包围索引，正则中 \d+ 匹配索引
 const PLACEHOLDER_PATTERN = /\x00(\d+)\x00/g;
 
+// 泛型类型占位符：与字符串占位符（\x00）区分，避免还原时相互冲突
+const GENERIC_PLACEHOLDER_PATTERN = /\x01(\d+)\x01/g;
+
 function formatText(text: string, options: FormatOptions): string {
     const tab = options.insertSpaces ? ' '.repeat(options.tabSize) : '\t';
     const lines = text.split(/\r?\n/);
@@ -166,9 +169,50 @@ function restoreLiterals(code: string, tokens: string[]): string {
     return code.replace(PLACEHOLDER_PATTERN, (_, i) => tokens[parseInt(i, 10)]);
 }
 
+// 保护泛型数组类型 array<T> / array<array<int>>，避免 < > 被当作比较运算符加空格
+// 支持嵌套，并在保护时去除内部空白（array< string > → array<string>）
+function protectGenerics(code: string, tokens: string[]): string {
+    const re = /\barray\s*</g;
+    let result = '';
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(code)) !== null) {
+        const start = m.index;
+        const lt = code.indexOf('<', start);
+        let depth = 0;
+        let j = lt;
+        for (; j < code.length; j++) {
+            if (code[j] === '<') depth++;
+            else if (code[j] === '>') {
+                depth--;
+                if (depth === 0) break;
+            }
+        }
+        // 未找到配对的 > 则不视为泛型，保持原样
+        if (j >= code.length) break;
+        result += code.substring(last, start);
+        const raw = code.substring(start, j + 1);
+        tokens.push(raw.replace(/\s*<\s*/g, '<').replace(/\s*>\s*/g, '>'));
+        result += `\x01${tokens.length - 1}\x01`;
+        last = j + 1;
+        re.lastIndex = last;
+    }
+    result += code.substring(last);
+    return result;
+}
+
+// 还原泛型类型
+function restoreGenerics(code: string, tokens: string[]): string {
+    return code.replace(GENERIC_PLACEHOLDER_PATTERN, (_, i) => tokens[parseInt(i, 10)]);
+}
+
 // 对受保护的代码（字符串已替换为占位符）应用空格规则
 // 参考 PHP-FIG PER-CS 风格 + Intelephense 默认风格
 function applySpacingRules(code: string): string {
+    // ---- 阶段 -1：保护泛型类型参数 array<T>，避免 < > 被误判为比较运算符 ----
+    const generics: string[] = [];
+    code = protectGenerics(code, generics);
+
     // ---- 阶段 0：紧贴操作符（去除周围空格）----
     // 这些操作符必须紧贴操作数，不能有空格
 
@@ -319,6 +363,9 @@ function applySpacingRules(code: string): string {
 
     // 10.2 ) 后多余空格压缩
     code = code.replace(/\)\s{2,}/g, ') ');
+
+    // ---- 阶段 11：还原泛型类型参数 ----
+    code = restoreGenerics(code, generics);
 
     return code.trim();
 }
