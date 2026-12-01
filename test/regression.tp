@@ -1,0 +1,70 @@
+// TinyPHPGrammar 对齐回归样例：本文件不应触发任何"规范外语法"诊断。
+namespace demo;
+
+use math\{Calculator, Helper as H};
+use function math\{add, sub};
+use const math\PI;
+
+const NAME:string = "KingBes";
+PI:f64 = 3.14159;
+
+enum Color: string {
+    case Red = "red";
+    case Green = "green";
+}
+
+struct Point {
+    public f64 $x;
+    public f64 $y;
+
+    public function length(): f64 {
+        return sqrt($this->x * $this->x + $this->y * $this->y);
+    }
+}
+
+interface Shape {
+    public function area(): f64;
+}
+
+class Circle implements Shape {
+    private f64 $r = 1.0;
+
+    public function __construct(f64 $r) {
+        $this->r = $r;
+    }
+
+    public function area(): f64 {
+        return PI * $this->r * $this->r;
+    }
+}
+
+function apply(int $a, int $b, fn(int, int): int $op): int {
+    return $op($a, $b);
+}
+
+function main(): void {
+    $p = Point(3.0, 4.0);
+    println($p->length());
+
+    $scores = [90, 85, 77];
+    $found = $scores->get(10) or { 0 };
+    println($found);
+
+    var $greeting:string = "Hello, {$p->x}";
+    $maybe:?int;
+    $n = 8 |> apply(2, ##);
+
+    for ($scores as $score) {
+        println($score);
+    }
+    for (0..4 as $i) {
+        if ($i == 2) { continue; }
+        println($i);
+    }
+
+    $s = match ($n) {
+        0 => "zero",
+        else => "other",
+    };
+    println($s);
+}

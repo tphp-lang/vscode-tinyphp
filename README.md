@@ -4,31 +4,33 @@ VS Code IDE 插件，为 TinyPHP 语言提供全面的开发体验支持。
 
 ## 关于 TinyPHP
 
-[TinyPHP](https://github.com/tphp-lang/TinyPHP) 是一个 PHP → C AOT (Ahead-of-Time) 编译器，将 PHP 代码编译为原生二进制。它是 PHP 8.5 的强类型子集，支持约 80% 的 PHP 特性，并添加了 C 互操作等独有扩展。
+[TinyPHP](https://github.com/tphp-lang/TinyPHP) 是一门编译型、静态类型的语言，语法形态借鉴 PHP，编译目标为 C。本扩展的语法定义严格对齐 `TinyPHPGrammar` 规范（`.tp` 文件、`function main(): void` 入口、无游离代码）。
 
 ## 功能
 
 ### 语法高亮
 
-完整的 TinyPHP 语法高亮，包括：
-- 所有标准 PHP 语法（类、函数、控制流、字符串插值、heredoc/nowdoc）
-- TinyPHP 预处理器指令（`#include`, `#callback`, `#flag`, `#import`, `#debug`）
-- C 互操作类型（`c_int`, `c_float`, `c_str`）
-- PHP-C 桥接类型（`php_int`, `php_float`, `php_str`）
-- `C->func()` 调用语法
+按 `TinyPHPGrammar` 规范高亮：
+- 四种类型声明：`class` / `struct` / `interface` / `enum`
+- 变量与常量：`[var] $name[:Type]`、`[const] NAME[:Type]`
+- 控制流：`if` / `else if` / `match` / `for`（单一循环关键字）/ `goto`
+- 类型：`i8`…`u64`、`int` / `float` / `f32` / `f64`、`bool` / `string` / `void`，以及 `?T`、`!T`、`T[]`
+- 运算符：`->` / `?->` / `::`、`..`、`in` / `!in`、`|>` 与 `##` 占位符、`or { }` 兜底块
+- 字符串插值、`heredoc` / `nowdoc`、文档注释
 
 ### 智能感知 (IntelliSense)
 
-- **自动补全**: 关键字、内置函数、类型、PHP 魔术常量、代码片段
-- **悬停信息**: 内置函数文档、关键字说明、类型文档
-- **签名帮助**: 函数参数提示
-- **代码片段**: 35+ 常用模板（class、function、foreach、try-catch 等）
+- **自动补全**: 规范内关键字、类型、8 个内置函数（`print`/`println`/`printf`/`error`/`strval`/`intval`/`floatval`/`boolval`）与代码片段
+- **悬停信息**: 内置函数、关键字、类型文档
+- **签名帮助**: 内置函数参数提示
+- **代码片段**: 规范内模板（main、function、struct、for、match、or、pipe 等）
 
 ### 诊断 (Diagnostics)
 
-- 不支持特性的警告（`eval()`, `$$var`, `yield`, `?int` 可空类型）
-- 大括号不匹配检查
-- 短标签使用提醒
+- 提示规范外写法（PHP 标签、`while`/`foreach`/`switch`/`try`/`trait`/`yield`、规范外运算符等）
+- 类型边界检查：`?` 紧贴类型、禁止 `?void` / `!?int`、常量不可可空
+- 参数类型必填、常量名首字母大写、无类型无值的变量
+- 大括号不匹配与未使用变量/常量检查
 
 ### 代码导航
 
@@ -76,7 +78,7 @@ npx vsce package
 
 1. 在 VS Code 中打开项目
 2. 按 `F5` 启动扩展开发窗口
-3. 打开 `.tphp` 或 `.php` 文件进行测试
+3. 打开 `.tp` 文件进行测试
 
 ### 调试
 
@@ -99,10 +101,8 @@ npx vsce package
         "**/node_modules/**",
         "**/vendor/**"
     ],
-    "tinyphp.files.associations": [     // 文件关联
-        "*.tphp",
-        "*.php",
-        "*.inc"
+    "tinyphp.files.associations": [     // 文件关联（规范后缀为 .tp）
+        "*.tp"
     ]
 }
 ```

@@ -1,5 +1,15 @@
 # vscode-tinyphp 扩展完善状态
 
+> **最新状态（2026-12-01，规范对齐重构）**：本文以下 v3 记录为历史状态，描述的是旧版 PHP 兼容超集，**已不再成立**。当前实现以 `TinyPHPGrammar`（README + 01~17 章）为唯一依据：
+>
+> - 文件后缀只认 `.tp`；不再注册 `.php` / `.inc` / `tphp.php`。
+> - 高亮、补全、悬停只覆盖规范内关键字、类型（`i8`…`u64`、`f32`/`f64`、`?T`、`!T`、`T[]`）、运算符（`..`、`in`/`!in`、`|>`/`##`、`or { }`）与 8 个内置函数。
+> - 已移除 PHP 标签、预处理指令、注解、`C->` / `phpc_*` 互操作、`while`/`foreach`/`switch`/`try`/`yield`/`trait` 等规范外词表与片段；相应写法改为诊断提示。
+> - 诊断按规范修正：`?T` / `!T` 合法，`?` 必须紧贴类型，参数类型必填，`...type $rest` 与 `type &$a` 合法，常量名首字母必须大写。
+> - 验证：`npm test`（`test/test-grammar.js` + `test/test-diagnostics.js` + `test/test-chapters.js`，按 TinyPHPGrammar 17 章逐章覆盖，共 274 项通过）、`tsc -b` 编译、语言服务器加载、格式化幂等检查。
+>
+> ---
+
 > 基于 `C:\project\php\TinyPHP` 项目的 GRAMMAR.md 与 FUNCTIONS.md 进行对齐完善。
 >
 > 更新时间：2026-07-14（v3：参考 Intelephense 改进 + 变量=函数调用 Inlay Hint + 格式化策略升级）

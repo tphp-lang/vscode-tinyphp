@@ -2,728 +2,346 @@
     "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     "name": "TinyPHP",
     "scopeName": "source.tinyphp",
-    "fileTypes": ["tphp", "php", "inc"],
+    "fileTypes": ["tp"],
     "patterns": [
-        { "include": "#const-declarations" },
-        { "include": "#php-tag" },
-        { "include": "#preprocessor" },
-        { "include": "#annotations" },
         { "include": "#comments" },
         { "include": "#strings" },
-        { "include": "#constants" },
-        { "include": "#namespace-paths" },
+        { "include": "#namespace-declarations" },
         { "include": "#type-declarations" },
-        { "include": "#c-interop" },
-        { "include": "#operators" },
+        { "include": "#variable-declarations" },
+        { "include": "#constant-declarations" },
         { "include": "#keywords" },
+        { "include": "#constants" },
+        { "include": "#types" },
+        { "include": "#operators" },
         { "include": "#variables" },
-        { "include": "#functions" },
-        { "include": "#numbers" }
+        { "include": "#numbers" },
+        { "include": "#function-calls" }
     ],
     "repository": {
-        "const-declarations": {
-            "patterns": [
-                {
-                    "comment": "const Type NAME = value — 有类型常量（GRAMMAR.md §3.3）",
-                    "begin": "\\b(const)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+([A-Za-z_][A-Za-z0-9_]*)",
-                    "beginCaptures": {
-                        "1": { "name": "storage.modifier.php" },
-                        "2": { "name": "entity.name.type.class.php" },
-                        "3": { "name": "entity.name.constant.php" }
-                    },
-                    "end": ";",
-                    "endCaptures": {
-                        "0": { "name": "punctuation.terminator.statement.php" }
-                    },
-                    "patterns": [
-                        { "include": "#operators" },
-                        { "include": "#strings" },
-                        { "include": "#numbers" },
-                        { "include": "#constants" },
-                        { "include": "#variables" },
-                        { "include": "#functions" },
-                        { "include": "#c-interop" }
-                    ]
-                },
-                {
-                    "comment": "const NAME = value — 无类型常量（TinyPHP 按字面量推导, GRAMMAR.md §0）",
-                    "begin": "\\b(const)\\s+([A-Za-z_][A-Za-z0-9_]*)",
-                    "beginCaptures": {
-                        "1": { "name": "storage.modifier.php" },
-                        "2": { "name": "entity.name.constant.php" }
-                    },
-                    "end": ";",
-                    "endCaptures": {
-                        "0": { "name": "punctuation.terminator.statement.php" }
-                    },
-                    "patterns": [
-                        { "include": "#operators" },
-                        { "include": "#strings" },
-                        { "include": "#numbers" },
-                        { "include": "#constants" },
-                        { "include": "#variables" },
-                        { "include": "#functions" },
-                        { "include": "#c-interop" }
-                    ]
-                }
-            ]
-        },
-        "php-tag": {
-            "name": "meta.embedded.block.php",
-            "begin": "<\\?(php|=)?",
-            "end": "(\\?>)",
-            "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.php" } },
-            "endCaptures": { "0": { "name": "punctuation.section.embedded.end.php" } },
-            "patterns": [
-                { "include": "#const-declarations" },
-                { "include": "#preprocessor" },
-                { "include": "#annotations" },
-                { "include": "#comments" },
-                { "include": "#strings" },
-                { "include": "#constants" },
-                { "include": "#namespace-paths" },
-                { "include": "#type-declarations" },
-                { "include": "#c-interop" },
-                { "include": "#operators" },
-                { "include": "#keywords" },
-                { "include": "#variables" },
-                { "include": "#functions" },
-                { "include": "#numbers" }
-            ]
-        },
-
-        "preprocessor": {
-            "patterns": [
-                {
-                    "comment": "#include [OS] \"file\"",
-                    "name": "meta.preprocessor.include.tinyphp",
-                    "match": "^\\s*(#include)\\s+(?:(\\w+)\\s+)?(\")([^\"]+)(\")",
-                    "captures": {
-                        "1": { "name": "keyword.control.import.tinyphp" },
-                        "2": { "name": "support.type.platform-filter.tinyphp" },
-                        "3": { "name": "punctuation.definition.string.begin.php" },
-                        "4": { "name": "string.quoted.double.php" },
-                        "5": { "name": "punctuation.definition.string.end.php" }
-                    }
-                },
-                {
-                    "comment": "#include [OS] <file>",
-                    "name": "meta.preprocessor.include.tinyphp",
-                    "match": "^\\s*(#include)\\s+(?:(\\w+)\\s+)?(<)([^>]+)(>)",
-                    "captures": {
-                        "1": { "name": "keyword.control.import.tinyphp" },
-                        "2": { "name": "support.type.platform-filter.tinyphp" },
-                        "3": { "name": "punctuation.definition.string.begin.php" },
-                        "4": { "name": "string.quoted.other.php" },
-                        "5": { "name": "punctuation.definition.string.end.php" }
-                    }
-                },
-                {
-                    "comment": "#flag [OS/CC] flags...",
-                    "name": "meta.preprocessor.flag.tinyphp",
-                    "match": "^\\s*(#flag)\\s+((?:GCC|Clang|TCC|Windows|Linux|MacOS|Darwin)?\\s*.*)$",
-                    "captures": {
-                        "1": { "name": "keyword.control.import.tinyphp" },
-                        "2": { "name": "string.unquoted.flag-args.tinyphp" }
-                    }
-                },
-                {
-                    "comment": "#cstruct Name { fields }",
-                    "name": "meta.preprocessor.cstruct.tinyphp",
-                    "begin": "^\\s*(#cstruct)\\s+(\\w+)\\s*\\{",
-                    "end": "\\}",
-                    "beginCaptures": {
-                        "1": { "name": "keyword.control.import.tinyphp" },
-                        "2": { "name": "entity.name.type.struct.tinyphp" }
-                    },
-                    "endCaptures": {
-                        "0": { "name": "punctuation.definition.section.cstruct.end.tinyphp" }
-                    },
-                    "patterns": [
-                        { "include": "#cstruct-fields" }
-                    ]
-                },
-                {
-                    "comment": "#if / #elseif / #elif / #else / #endif — conditional compilation (GRAMMAR.md §11.1)",
-                    "name": "meta.preprocessor.conditional.tinyphp",
-                    "match": "^\\s*(#(?:if|elseif|elif|else|endif))\\b(.*)$",
-                    "captures": {
-                        "1": { "name": "keyword.control.import.tinyphp" },
-                        "2": {
-                            "patterns": [
-                                {
-                                    "name": "keyword.operator.logical.tinyphp",
-                                    "match": "&&|\\|\\||!"
-                                },
-                                {
-                                    "name": "constant.language.platform.tinyphp",
-                                    "match": "\\b(Windows|Win|Linux|MacOS|Darwin|Mac|Android|TCC|TinyC|GCC|Clang|NDK|NDKClang|x86_64|amd64|x64|aarch64|arm64|armv7a|armeabi-v7a|i686|x86|debug|prod)\\b"
-                                },
-                                {
-                                    "name": "punctuation.parenthesis.tinyphp",
-                                    "match": "[()]"
-                                }
-                            ]
-                        }
-                    }
-                },
-                {
-                    "comment": "#callback / #import / #debug",
-                    "name": "meta.preprocessor.tinyphp",
-                    "match": "^\\s*(#(?:callback|import|debug))\\b.*$",
-                    "captures": {
-                        "1": { "name": "keyword.control.import.tinyphp" }
-                    }
-                }
-            ]
-        },
-
-        "cstruct-fields": {
-            "patterns": [
-                {
-                    "comment": "C type field: C.double x or StructName name",
-                    "match": "(C\\.[A-Za-z_][A-Za-z0-9_]*\\**|[A-Za-z_][A-Za-z0-9_]*)\\s+(\\w+)\\s*(;)?",
-                    "captures": {
-                        "1": { "name": "storage.type.c.tinyphp" },
-                        "2": { "name": "variable.other.property.tinyphp" },
-                        "3": { "name": "punctuation.terminator.statement.php" }
-                    }
-                },
-                { "include": "#comments" }
-            ]
-        },
-
-        "generic-array-type": {
-            "patterns": [
-                {
-                    "comment": "Nested array<T> — recursive for array<array<int>>",
-                    "name": "meta.type.generic.tinyphp",
-                    "begin": "\\b(array)\\s*(<)",
-                    "beginCaptures": {
-                        "1": { "name": "keyword.other.type.php" },
-                        "2": { "name": "punctuation.definition.type.parameters.begin.php" }
-                    },
-                    "end": ">",
-                    "endCaptures": {
-                        "0": { "name": "punctuation.definition.type.parameters.end.php" }
-                    },
-                    "patterns": [
-                        { "include": "#generic-array-type" }
-                    ]
-                },
-                {
-                    "name": "entity.name.type.class.php",
-                    "match": "\\b(int|float|string|bool|array|mixed|object|callable|void|never)\\b|\\b([A-Za-z_\\x7f-\\xff][A-Za-z0-9_\\\\\\x7f-\\xff]*)\\b"
-                }
-            ]
-        },
-
-        "annotations": {
-            "patterns": [
-                {
-                    "comment": "#[Attribute(p: type)] const NAME = []; — annotation declaration",
-                    "name": "meta.annotation.declaration.tinyphp",
-                    "match": "^\\s*(#\\[Attribute)\\s*\\(([^)]*)\\)\\s*\\]\\s*(const)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(=)\\s*(\\[\\s*\\])\\s*(;)",
-                    "captures": {
-                        "1": { "name": "entity.name.function.attribute.tinyphp" },
-                        "2": { "name": "string.unquoted.annotation-params.tinyphp" },
-                        "3": { "name": "storage.modifier.php" },
-                        "4": { "name": "entity.name.constant.php" },
-                        "5": { "name": "keyword.operator.assignment.php" },
-                        "6": { "name": "constant.language.array.empty.php" },
-                        "7": { "name": "punctuation.terminator.statement.php" }
-                    }
-                },
-                {
-                    "comment": "#[Export(\"name\")] — function export annotation (GRAMMAR.md §15)",
-                    "name": "meta.annotation.export.tinyphp",
-                    "match": "(#\\[)(Export)\\s*\\(\\s*(\")([^\"]+)(\")\\s*\\]",
-                    "captures": {
-                        "1": { "name": "punctuation.definition.annotation.begin.tinyphp" },
-                        "2": { "name": "entity.name.type.attribute.tinyphp" },
-                        "3": { "name": "punctuation.definition.string.begin.php" },
-                        "4": { "name": "string.quoted.double.php" },
-                        "5": { "name": "punctuation.definition.string.end.php" }
-                    }
-                },
-                {
-                    "comment": "#[Name(args)] or #[Name] — annotation usage on class/method/function",
-                    "name": "meta.annotation.usage.tinyphp",
-                    "match": "(#\\[)([A-Za-z_\\\\][A-Za-z0-9_\\\\]*)(?:\\s*\\(([^)]*)\\))?\\]",
-                    "captures": {
-                        "1": { "name": "punctuation.definition.annotation.begin.tinyphp" },
-                        "2": { "name": "entity.name.type.attribute.tinyphp" },
-                        "3": { "name": "string.unquoted.annotation-args.tinyphp" }
-                    }
-                }
-            ]
-        },
-
-        "c-interop": {
-            "patterns": [
-                {
-                    "name": "meta.c-interop-call.tinyphp",
-                    "match": "\\bC\\s*(->)\\s*([a-zA-Z_][a-zA-Z0-9_]*)\\s*(\\()",
-                    "captures": {
-                        "1": { "name": "keyword.operator.arrow.tinyphp" },
-                        "2": { "name": "entity.name.function.c.tinyphp" },
-                        "3": { "name": "punctuation.definition.arguments.begin.tinyphp" }
-                    }
-                },
-                {
-                    "comment": "C->CONST (no parens) — direct C constant/enum/macro access",
-                    "name": "meta.c-interop-const.tinyphp",
-                    "match": "\\bC\\s*(->)\\s*([a-zA-Z_][a-zA-Z0-9_]*)\\b(?!\\s*\\()",
-                    "captures": {
-                        "1": { "name": "keyword.operator.arrow.tinyphp" },
-                        "2": { "name": "support.constant.c.tinyphp" }
-                    }
-                },
-                {
-                    "comment": "C.Type — C type annotation (C.int, C.double, C.int32, C.void*, C.Point*)",
-                    "name": "storage.type.c.tinyphp",
-                    "match": "\\bC\\.([A-Za-z_][A-Za-z0-9_]*)(\\*+)?",
-                    "captures": {
-                        "1": { "name": "storage.type.c.name.tinyphp" },
-                        "2": { "name": "keyword.operator.pointer.tinyphp" }
-                    }
-                },
-                {
-                    "comment": "(C.Type) cast — C type cast: (C.int)expr, (C.void*)ptr, (C.Point*)p",
-                    "name": "meta.c-interop-cast.tinyphp",
-                    "match": "\\(C\\.([A-Za-z_][A-Za-z0-9_]*)(\\*+)\\)",
-                    "captures": {
-                        "1": { "name": "storage.type.c.name.tinyphp" },
-                        "2": { "name": "keyword.operator.pointer.tinyphp" }
-                    }
-                },
-                {
-                    "name": "support.function.c-interop.tinyphp",
-                    "match": "\\b(phpc_arr_int|phpc_arr_dbl|phpc_arr_str|phpc_new_arr_int|phpc_new_arr_dbl|phpc_new_arr_str|phpc_new_arr|phpc_obj|phpc_new_obj|phpc_unregister_obj|phpc_obj_steal|phpc_fn|phpc_env|phpc_fn_i32|phpc_fn_i64|phpc_fn_f64|phpc_thunk|phpc_env_pin|phpc_env_unpin|phpc_free|phpc_free_str_arr|phpc_auto|phpc_assert_ptr|phpc_ptr_to_int|phpc_int_to_ptr)\\s*(?=\\()"
-                },
-                {
-                    "name": "support.function.c-interop.tinyphp",
-                    "match": "\\b(c_int|c_float|c_str|c_void_ptr|php_int|php_float|php_str|php_str_ptr|php_str_clone)\\s*(?=\\()"
-                },
-                {
-                    "name": "storage.type.c.tinyphp",
-                    "match": "\\b(c_int|c_float|c_str|c_bool|c_void|php_int|php_float|php_str|php_bool|php_str_ptr|php_str_clone|c_void_ptr)\\b(?!\\s*\\()"
-                }
-            ]
-        },
-
         "comments": {
             "patterns": [
                 {
-                    "name": "comment.block.documentation.php",
+                    "name": "comment.block.documentation.tinyphp",
                     "begin": "/\\*\\*(?!/)",
                     "end": "\\*/",
-                    "beginCaptures": { "0": { "name": "punctuation.definition.comment.php" } },
-                    "endCaptures": { "0": { "name": "punctuation.definition.comment.php" } },
-                    "patterns": [{
-                        "name": "keyword.other.documentation.phpdoc.php",
-                        "match": "@(?:param|return|throws|var|see|link|method|property|deprecated|since|author|version|inheritdoc)\\b"
-                    }]
+                    "beginCaptures": { "0": { "name": "punctuation.definition.comment.tinyphp" } },
+                    "endCaptures": { "0": { "name": "punctuation.definition.comment.tinyphp" } },
+                    "patterns": [
+                        {
+                            "name": "keyword.other.documentation.tinyphp",
+                            "match": "@(?:param|return)\\b"
+                        }
+                    ]
                 },
                 {
-                    "name": "comment.block.php",
+                    "name": "comment.block.tinyphp",
                     "begin": "/\\*",
                     "end": "\\*/",
-                    "beginCaptures": { "0": { "name": "punctuation.definition.comment.php" } },
-                    "endCaptures": { "0": { "name": "punctuation.definition.comment.php" } }
+                    "beginCaptures": { "0": { "name": "punctuation.definition.comment.tinyphp" } },
+                    "endCaptures": { "0": { "name": "punctuation.definition.comment.tinyphp" } }
                 },
                 {
-                    "name": "comment.line.double-slash.php",
-                    "begin": "//",
-                    "end": "$\\n?"
-                },
-                {
-                    "name": "comment.line.number-sign.php",
-                    "begin": "(?<!\\w)(?<![#a-zA-Z0-9_])(#)(?!(?:include|flag|callback|import|debug)\\b)",
-                    "end": "$\\n?",
-                    "beginCaptures": {
-                        "1": { "name": "punctuation.definition.comment.php" }
-                    }
+                    "name": "comment.line.double-slash.tinyphp",
+                    "match": "//.*$"
                 }
             ]
         },
-
         "strings": {
             "patterns": [
                 {
-                    "comment": "HTML Nowdoc: <<<'HTML' ... HTML",
-                    "name": "meta.embedded.block.html.php",
-                    "begin": "(<<<)\\s*('HTML')\\s*$",
-                    "end": "^(\\s*)(HTML)(?![A-Za-z0-9_])",
-                    "beginCaptures": {
-                        "1": { "name": "punctuation.definition.string.begin.php" },
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "endCaptures": {
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "contentName": "text.html.derivative",
-                    "patterns": [{ "include": "text.html.derivative" }]
-                },
-                {
-                    "comment": "CSS Nowdoc: <<<'CSS' ... CSS",
-                    "name": "meta.embedded.block.css.php",
-                    "begin": "(<<<)\\s*('CSS')\\s*$",
-                    "end": "^(\\s*)(CSS)(?![A-Za-z0-9_])",
-                    "beginCaptures": {
-                        "1": { "name": "punctuation.definition.string.begin.php" },
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "endCaptures": {
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "contentName": "source.css",
-                    "patterns": [{ "include": "source.css" }]
-                },
-                {
-                    "comment": "JS Nowdoc: <<<'JS' or <<<'JAVASCRIPT'",
-                    "name": "meta.embedded.block.js.php",
-                    "begin": "(<<<)\\s*('(?:JS|JAVASCRIPT)')\\s*$",
-                    "end": "^(\\s*)((?:JS|JAVASCRIPT))(?![A-Za-z0-9_])",
-                    "beginCaptures": {
-                        "1": { "name": "punctuation.definition.string.begin.php" },
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "endCaptures": {
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "contentName": "source.js",
-                    "patterns": [{ "include": "source.js" }]
-                },
-                {
-                    "comment": "HTML Heredoc: <<<HTML ... HTML",
-                    "name": "meta.embedded.block.html.php",
-                    "begin": "(<<<)\\s*(HTML)\\s*$",
-                    "end": "^(\\s*)(HTML)(?![A-Za-z0-9_])",
-                    "beginCaptures": {
-                        "1": { "name": "punctuation.definition.string.begin.php" },
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "endCaptures": {
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "contentName": "text.html.derivative",
-                    "patterns": [{ "include": "text.html.derivative" }]
-                },
-                {
-                    "comment": "CSS Heredoc: <<<CSS ... CSS",
-                    "name": "meta.embedded.block.css.php",
-                    "begin": "(<<<)\\s*(CSS)\\s*$",
-                    "end": "^(\\s*)(CSS)(?![A-Za-z0-9_])",
-                    "beginCaptures": {
-                        "1": { "name": "punctuation.definition.string.begin.php" },
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "endCaptures": {
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "contentName": "source.css",
-                    "patterns": [{ "include": "source.css" }]
-                },
-                {
-                    "comment": "JS Heredoc: <<<JS or <<<JAVASCRIPT",
-                    "name": "meta.embedded.block.js.php",
-                    "begin": "(<<<)\\s*((?:JS|JAVASCRIPT))\\s*$",
-                    "end": "^(\\s*)((?:JS|JAVASCRIPT))(?![A-Za-z0-9_])",
-                    "beginCaptures": {
-                        "1": { "name": "punctuation.definition.string.begin.php" },
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "endCaptures": {
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "contentName": "source.js",
-                    "patterns": [{ "include": "source.js" }]
-                },
-                {
-                    "comment": "Generic Nowdoc: <<<'TAG' ... TAG",
-                    "name": "string.unquoted.nowdoc.php",
+                    "comment": "单引号 heredoc：不解释变量与转义（06.字符串 §heredoc）",
+                    "name": "string.unquoted.nowdoc.tinyphp",
                     "begin": "(<<<)\\s*'([A-Za-z_][A-Za-z0-9_]*)'\\s*$",
-                    "end": "^(\\s*)(\\2)(?![A-Za-z0-9_])",
+                    "end": "^(\\2)(?![A-Za-z0-9_])",
                     "beginCaptures": {
-                        "1": { "name": "punctuation.definition.string.begin.php" },
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
+                        "1": { "name": "punctuation.definition.string.begin.tinyphp" },
+                        "2": { "name": "keyword.operator.heredoc-token.tinyphp" }
                     },
-                    "endCaptures": {
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
+                    "endCaptures": { "1": { "name": "keyword.operator.heredoc-token.tinyphp" } }
+                },
+                {
+                    "comment": "双引号或无引号 heredoc：解释变量与转义，结束标识必须顶格独占一行",
+                    "name": "string.unquoted.heredoc.tinyphp",
+                    "begin": "(<<<)\\s*\"?([A-Za-z_][A-Za-z0-9_]*)\"?\\s*$",
+                    "end": "^(\\2)(?![A-Za-z0-9_])",
+                    "beginCaptures": {
+                        "1": { "name": "punctuation.definition.string.begin.tinyphp" },
+                        "2": { "name": "keyword.operator.heredoc-token.tinyphp" }
+                    },
+                    "endCaptures": { "1": { "name": "keyword.operator.heredoc-token.tinyphp" } },
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.tinyphp",
+                            "match": "\\\\(?:[\"\\\\{n])"
+                        },
+                        { "include": "#interpolation" }
+                    ]
+                },
+                {
+                    "name": "string.quoted.double.tinyphp",
+                    "begin": "\"",
+                    "end": "\"",
+                    "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.tinyphp" } },
+                    "endCaptures": { "0": { "name": "punctuation.definition.string.end.tinyphp" } },
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.tinyphp",
+                            "match": "\\\\(?:[\"\\\\{n])"
+                        },
+                        { "include": "#interpolation" }
+                    ]
+                },
+                {
+                    "comment": "单引号字符串不插值（06.字符串 §插值）",
+                    "name": "string.quoted.single.tinyphp",
+                    "begin": "'",
+                    "end": "'",
+                    "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.tinyphp" } },
+                    "endCaptures": { "0": { "name": "punctuation.definition.string.end.tinyphp" } },
+                    "patterns": [
+                        { "name": "constant.character.escape.tinyphp", "match": "\\\\(?:'|\\\\)" }
+                    ]
+                }
+            ]
+        },
+        "interpolation": {
+            "patterns": [
+                {
+                    "name": "meta.interpolation.braced.tinyphp",
+                    "begin": "\\{",
+                    "end": "\\}",
+                    "beginCaptures": { "0": { "name": "punctuation.definition.interpolation.begin.tinyphp" } },
+                    "endCaptures": { "0": { "name": "punctuation.definition.interpolation.end.tinyphp" } },
+                    "patterns": [
+                        { "include": "#variables" },
+                        { "include": "#operators" },
+                        { "include": "#numbers" },
+                        { "include": "#function-calls" }
+                    ]
+                },
+                {
+                    "name": "meta.interpolation.simple.tinyphp",
+                    "match": "\\$[A-Za-z_][A-Za-z0-9_]*",
+                    "captures": { "0": { "name": "variable.other.php" } }
+                }
+            ]
+        },
+        "namespace-declarations": {
+            "patterns": [
+                {
+                    "comment": "namespace A\\B; — 文件顶部声明，一文件一个（10.命名空间）",
+                    "match": "\\b(namespace)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*)\\s*(;)",
+                    "captures": {
+                        "1": { "name": "keyword.namespace.tinyphp" },
+                        "2": { "name": "entity.name.type.namespace.tinyphp" },
+                        "3": { "name": "punctuation.terminator.statement.tinyphp" }
                     }
                 },
                 {
-                    "comment": "Generic Heredoc: <<<TAG ... TAG",
-                    "name": "string.unquoted.heredoc.php",
-                    "begin": "(<<<)\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*$",
-                    "end": "^(\\s*)(\\2)(?![A-Za-z0-9_])",
-                    "beginCaptures": {
-                        "1": { "name": "punctuation.definition.string.begin.php" },
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "endCaptures": {
-                        "2": { "name": "keyword.operator.heredoc-token.php" }
-                    },
-                    "patterns": [
-                        { "name": "constant.character.escape.php", "match": "\\\\[nrtfve\\\\$]" },
-                        { "name": "variable.other.php", "match": "\\$[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*" }
-                    ]
-                },
-                {
-                    "name": "string.quoted.double.php",
-                    "begin": "\"",
-                    "end": "\"",
-                    "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.php" } },
-                    "endCaptures": { "0": { "name": "punctuation.definition.string.end.php" } },
-                    "patterns": [
-                        { "name": "constant.character.escape.php", "match": "\\\\[nrtfve\\\\$\"]|\\\\x[0-9A-Fa-f]{1,2}|\\\\u\\{[0-9A-Fa-f]+\\}|\\\\[0-7]{1,3}" },
-                        { "name": "variable.other.php", "match": "\\$[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*" }
-                    ]
-                },
-                {
-                    "name": "string.quoted.single.php",
-                    "begin": "'",
-                    "end": "'",
-                    "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.php" } },
-                    "endCaptures": { "0": { "name": "punctuation.definition.string.end.php" } },
-                    "patterns": [
-                        { "name": "constant.character.escape.php", "match": "\\\\'|\\\\\\\\" }
-                    ]
-                }
-            ]
-        },
-
-        "constants": {
-            "patterns": [
-                {
-                    "name": "constant.language.php",
-                    "match": "\\b(true|false|null)\\b"
-                },
-                {
-                    "comment": "PHP magic constants (GRAMMAR.md §10) + TinyPHP path constants for #include (phpc.md)",
-                    "name": "constant.language.php",
-                    "match": "\\b(__LINE__|__FILE__|__DIR__|__CLASS__|__METHOD__|__FUNCTION__|__NAMESPACE__|DIRECTORY_SEPARATOR|__EXT__|__INC__|__CMD__)\\b"
-                },
-                {
-                    "comment": "Extension constants (Filter/Pcre/Zlib/Zip/Stream/OpenSSL/Calendar/Exif/Fileinfo/Iconv/Seek)",
-                    "name": "support.constant.extension.tinyphp",
-                    "match": "\\b(FILTER_(?:VALIDATE|SANITIZE|FLAG)_[A-Z_]+|PREG_(?:PATTERN_ORDER|SET_ORDER|SPLIT_NO_EMPTY|SPLIT_DELIM_CAPTURE|GREP_INVERT|NO_ERROR|INTERNAL_ERROR|BACKTRACK_LIMIT_ERROR|RECURSION_LIMIT_ERROR)|ZLIB_(?:ENCODING_[A-Z]+|NO_COMPRESSION|BEST_SPEED|BEST_COMPRESSION|DEFAULT_COMPRESSION|NO_FLUSH|PARTIAL_FLUSH|SYNC_FLUSH|FULL_FLUSH|FINISH|BLOCK|FILTERED|HUFFMAN_ONLY|RLE|FIXED|DEFAULT_STRATEGY|OK|STREAM_END|NEED_DICT|ERRNO|STREAM_ERROR|DATA_ERROR|MEM_ERROR|BUF_ERROR|VERSION_ERROR|VERSION|VERNUM)|FORCE_(?:GZIP|DEFLATE)|ZIP_(?:CREATE|EXCL|CHECKCONS|TRUNCATE|RDONLY|FL_[A-Z]+|CM_[A-Z]+)|STREAM_(?:SOCK_[A-Z]+|PF_[A-Z0-9]+|IPPROTO_[A-Z]+|CRYPTO_[A-Z_]+)|CAL_[A-Z_]+|IMAGETYPE_[A-Z_]+|EXIF_TYPE_[A-Z]+|FILEINFO_[A-Z_]+|ICONV_(?:IMPL|VERSION)|SEEK_(?:SET|CUR|END))\\b"
-                }
-            ]
-        },
-
-        "namespace-paths": {
-            "comment": "Highlight namespace paths in use/namespace statements and fully-qualified names. Supports group use: use A\\B\\{C, D\\E, F as G}",
-            "patterns": [
-                {
-                    "comment": "use function/const A\\B\\{f1, f2 as g}; — grouped function/const import",
-                    "name": "meta.use.group.php",
-                    "begin": "(?i)\\b(use)\\s+(function|const)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)*)\\\\\\{",
+                    "comment": "use function/const A\\B\\{f1, f2 as g}; — 分组导入（10.命名空间 §导入）",
+                    "begin": "\\b(use)\\s+(function|const)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*)\\\\\\{",
                     "end": "\\}",
                     "beginCaptures": {
-                        "1": { "name": "keyword.import.use.php" },
-                        "2": { "name": "storage.modifier.php" },
-                        "3": { "name": "entity.name.type.namespace.php" }
+                        "1": { "name": "keyword.control.import.tinyphp" },
+                        "2": { "name": "storage.modifier.tinyphp" },
+                        "3": { "name": "entity.name.type.namespace.tinyphp" }
                     },
-                    "endCaptures": {
-                        "0": { "name": "punctuation.definition.import.bracket.end.php" }
-                    },
+                    "endCaptures": { "0": { "name": "punctuation.definition.import.end.tinyphp" } },
                     "patterns": [
                         {
-                            "comment": "member as alias",
-                            "match": "\\b([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)\\s+(as)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)",
+                            "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                             "captures": {
-                                "1": { "name": "entity.name.function.php" },
-                                "2": { "name": "keyword.import.use.php" },
-                                "3": { "name": "entity.name.function.php" }
+                                "1": { "name": "entity.name.function.tinyphp" },
+                                "2": { "name": "keyword.control.import.tinyphp" },
+                                "3": { "name": "entity.name.function.tinyphp" }
                             }
                         },
-                        {
-                            "comment": "plain member (function or const name)",
-                            "match": "\\b([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)\\b",
-                            "captures": {
-                                "1": { "name": "entity.name.function.php" }
-                            }
-                        },
-                        {
-                            "include": "#comments"
-                        }
+                        { "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b", "name": "entity.name.function.tinyphp" }
                     ]
                 },
                 {
-                    "comment": "use A\\B\\{C, D\\E, F as G}; — grouped class import",
-                    "name": "meta.use.group.php",
-                    "begin": "(?i)\\b(use)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)*)\\\\\\{",
+                    "comment": "use A\\B\\{C, D as E}; — 分组类型导入",
+                    "begin": "\\b(use)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*)\\\\\\{",
                     "end": "\\}",
                     "beginCaptures": {
-                        "1": { "name": "keyword.import.use.php" },
-                        "2": { "name": "entity.name.type.namespace.php" }
+                        "1": { "name": "keyword.control.import.tinyphp" },
+                        "2": { "name": "entity.name.type.namespace.tinyphp" }
                     },
-                    "endCaptures": {
-                        "0": { "name": "punctuation.definition.import.bracket.end.php" }
-                    },
+                    "endCaptures": { "0": { "name": "punctuation.definition.import.end.tinyphp" } },
                     "patterns": [
                         {
-                            "comment": "function/const prefix inside group: 'function f' or 'const K'",
-                            "match": "\\b(function|const)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)",
-                            "captures": {
-                                "1": { "name": "storage.modifier.php" },
-                                "2": { "name": "entity.name.function.php" }
-                            }
-                        },
-                        {
-                            "comment": "ClassName as Alias",
-                            "match": "\\b([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)*)\\s+(as)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)",
+                            "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                             "captures": {
                                 "1": { "name": "entity.name.type.class.php" },
-                                "2": { "name": "keyword.import.use.php" },
+                                "2": { "name": "keyword.control.import.tinyphp" },
                                 "3": { "name": "entity.name.type.class.php" }
                             }
                         },
-                        {
-                            "comment": "plain ClassName (may contain namespace separator \\)",
-                            "match": "\\b([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)*)\\b",
-                            "captures": {
-                                "1": { "name": "entity.name.type.class.php" }
-                            }
-                        },
-                        {
-                            "include": "#comments"
-                        }
+                        { "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b", "name": "entity.name.type.class.php" }
                     ]
                 },
                 {
-                    "comment": "use function/const A\\B\\f as g; — non-group function/const import",
-                    "match": "(?i)\\b(use)\\s+(function|const)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)*)(?:\\s+(as)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*))?",
+                    "comment": "use function/const A\\B\\f [as g];",
+                    "match": "\\b(use)\\s+(function|const)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*)(?:\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*))?\\s*(;)",
                     "captures": {
-                        "1": { "name": "keyword.import.use.php" },
-                        "2": { "name": "storage.modifier.php" },
-                        "3": { "name": "entity.name.type.namespace.php" },
-                        "4": { "name": "keyword.import.use.php" },
-                        "5": { "name": "entity.name.function.php" }
+                        "1": { "name": "keyword.control.import.tinyphp" },
+                        "2": { "name": "storage.modifier.tinyphp" },
+                        "3": { "name": "entity.name.type.namespace.tinyphp" },
+                        "4": { "name": "keyword.control.import.tinyphp" },
+                        "5": { "name": "entity.name.function.tinyphp" },
+                        "6": { "name": "punctuation.terminator.statement.tinyphp" }
                     }
                 },
                 {
-                    "comment": "use A\\B\\C [as D]; — plain class import with optional alias",
-                    "match": "(?i)\\b(use)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)*)(?:\\s+(as)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*))?",
+                    "comment": "use A\\B\\C [as D];",
+                    "match": "\\b(use)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*)(?:\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*))?\\s*(;)",
                     "captures": {
-                        "1": { "name": "keyword.import.use.php" },
-                        "2": { "name": "entity.name.type.namespace.php" },
-                        "3": { "name": "keyword.import.use.php" },
-                        "4": { "name": "entity.name.type.class.php" }
+                        "1": { "name": "keyword.control.import.tinyphp" },
+                        "2": { "name": "entity.name.type.namespace.tinyphp" },
+                        "3": { "name": "keyword.control.import.tinyphp" },
+                        "4": { "name": "entity.name.type.class.php" },
+                        "5": { "name": "punctuation.terminator.statement.tinyphp" }
                     }
                 },
-                {
-                    "comment": "namespace A\\B\\C; — namespace declaration",
-                    "match": "(?i)\\b(namespace)\\s+([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)*)",
-                    "captures": {
-                        "1": { "name": "keyword.namespace.php" },
-                        "2": { "name": "entity.name.type.namespace.php" }
-                    }
-                },
-                {
-                    "name": "punctuation.separator.namespace.php",
-                    "match": "(?<=[a-zA-Z_])[\\\\](?=[a-zA-Z_])"
-                }
+                { "name": "punctuation.separator.namespace.tinyphp", "match": "(?<=[A-Za-z_0-9])[\\\\](?=[A-Za-z_])" }
             ]
         },
         "type-declarations": {
             "patterns": [
                 {
-                    "comment": "catch (Type $e) — exception type in catch clause (supports leading backslash)",
-                    "match": "(?i)\\b(catch)\\s*\\(\\s*\\\\?([A-Za-z_\\x7f-\\xff][A-Za-z0-9_\\\\\\x7f-\\xff]*)",
+                    "comment": "class / struct / interface / enum 声明（README §四种类型声明）",
+                    "match": "\\b(class|struct|interface|enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
-                        "1": { "name": "keyword.control.exception.php" },
+                        "1": { "name": "storage.type.class.tinyphp" },
                         "2": { "name": "entity.name.type.class.php" }
                     }
                 },
                 {
-                    "name": "entity.name.type.class.php",
-                    "match": "(?<=\\b(class|interface|trait|enum|extends|implements|new|instanceof|throw\\s+new|,)\\s*)[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\\\\\x7f-\\xff]*"
+                    "comment": "构造/析构函数不写返回类型（12.类、17.结构体）",
+                    "match": "\\b(__construct|__destruct)\\b(?=\\s*\\()",
+                    "captures": { "1": { "name": "entity.name.function.tinyphp" } }
                 },
                 {
-                    "name": "entity.name.function.php",
-                    "match": "(?<=\\bfunction\\s+)[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*"
-                },
-                {
-                    "comment": "ClassName:: — class name before static access",
-                    "match": "([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\\\\\x7f-\\xff]*)\\s*(?=::)",
+                    "comment": "enum case（11.枚举）",
+                    "match": "^\\s*(case)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
-                        "1": { "name": "entity.name.type.class.php" }
+                        "1": { "name": "keyword.control.case.tinyphp" },
+                        "2": { "name": "constant.other.enum-member.tinyphp" }
                     }
                 },
                 {
-                    "comment": "->method( / ?->method( / ::method( — method call",
-                    "match": "(?<=->|\\?->|::)\\s*([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)\\s*(?=\\()",
+                    "comment": "具名函数与匿名函数声明（04.函数）",
+                    "match": "\\b(function)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
-                        "1": { "name": "entity.name.function.php" }
+                        "1": { "name": "storage.type.function.tinyphp" },
+                        "2": { "name": "entity.name.function.php" }
                     }
                 },
                 {
-                    "comment": "->member / ?->member / ::member — property or constant access (without args)",
-                    "match": "(?<=->|\\?->|::)\\s*([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)(?!\\s*\\()",
+                    "comment": "函数参数：type $name / type &$name / ...type $name（04.函数 §参数）",
+                    "match": "(\\(|,)\\s*(\\.\\.\\.)?\\s*(\\??[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*)\\s*(&)?\\s*(\\$[A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
-                        "1": { "name": "variable.other.property.php" }
+                        "1": { "name": "punctuation.separator.parameter.tinyphp" },
+                        "2": { "name": "keyword.operator.variadic.tinyphp" },
+                        "3": { "name": "entity.name.type.class.php" },
+                        "4": { "name": "keyword.operator.reference.tinyphp" },
+                        "5": { "name": "variable.other.php" }
                     }
                 },
                 {
-                    "comment": "array<T> generic array type (TinyPHP Task 5.4, supports nested array<array<int>>)",
-                    "name": "meta.type.generic.tinyphp",
-                    "begin": "\\b(array)\\s*(<)",
-                    "beginCaptures": {
-                        "1": { "name": "keyword.other.type.php" },
-                        "2": { "name": "punctuation.definition.type.parameters.begin.php" }
-                    },
-                    "end": ">",
-                    "endCaptures": {
-                        "0": { "name": "punctuation.definition.type.parameters.end.php" }
-                    },
-                    "patterns": [
-                        { "include": "#generic-array-type" }
-                    ]
-                },
-                {
-                    "comment": "fn/function parameter type: Type $name",
-                    "match": "(?<=[(,]\\s*)((?:int|float|string|bool|array|mixed|object|void|never|callable)|([A-Za-z_\\x7f-\\xff][A-Za-z0-9_\\\\\\x7f-\\xff]*))\\s+(\\$[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)",
+                    "comment": "函数类型参数：fn(int, int): int $op",
+                    "match": "\\b(fn)\\s*\\(([^)]*)\\)\\s*(:)\\s*([A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*)\\s+(\\$[A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
-                        "1": { "name": "entity.name.type.class.php" },
-                        "3": { "name": "variable.other.php" }
+                        "1": { "name": "storage.type.function.tinyphp" },
+                        "3": { "name": "punctuation.separator.type.tinyphp" },
+                        "4": { "name": "entity.name.type.class.php" },
+                        "5": { "name": "variable.other.php" }
                     }
                 },
                 {
-                    "comment": "局部变量类型标记: int $x = 42; (TinyPHP 可选类型标记, GRAMMAR.md §7)。类型必须是大写开头的类名或内置类型小写关键字，避免误匹配 echo/return 等控制流关键字",
-                    "match": "^\\s*((?:int|float|string|bool|array|mixed|object|void|never|callable)|(?:[A-Z_\\x7f-\\xff][A-Za-z0-9_\\\\\\x7f-\\xff]*))\\s+(\\$[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)",
+                    "comment": "返回类型：: void / : ?T / : !T / : [!] （04.函数 §返回类型、14.可空类型、15.错误处理）",
+                    "match": "(:)\\s*(!|\\?)?\\s*(\\([^)]*\\)\\[\\]|[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*)(?=\\s*(?:\\{|;|=>|$))",
                     "captures": {
-                        "1": { "name": "entity.name.type.class.php" },
-                        "2": { "name": "variable.other.php" }
-                    }
-                },
-                {
-                    "comment": "静态局部变量类型: static int $x = 0; (类型可选, GRAMMAR.md §7)",
-                    "match": "\\b(static)\\s+((?:int|float|string|bool|array|mixed|object|callable)|(?:[A-Za-z_\\x7f-\\xff][A-Za-z0-9_\\\\\\x7f-\\xff]*))\\s+(\\$[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)",
-                    "captures": {
-                        "1": { "name": "storage.modifier.php" },
-                        "2": { "name": "entity.name.type.class.php" },
-                        "3": { "name": "variable.other.php" }
-                    }
-                },
-                {
-                    "comment": "fn/function return type: function foo(): Type — supports Type|Exception union (TinyPHP extension, GRAMMAR.md §3)",
-                    "match": "(?<=:\\s*)([A-Za-z_\\x7f-\\xff][A-Za-z0-9_\\\\\\x7f-\\xff]*)(?:\\s*(\\|)\\s*([A-Za-z_\\x7f-\\xff][A-Za-z0-9_\\\\\\x7f-\\xff]*))?(?=\\s*(?:\\{|;|\\n|$))",
-                    "captures": {
-                        "1": { "name": "entity.name.type.class.php" },
-                        "2": { "name": "keyword.operator.type.union.php" },
+                        "1": { "name": "punctuation.separator.type.tinyphp" },
+                        "2": { "name": "keyword.operator.type-result.tinyphp" },
                         "3": { "name": "entity.name.type.class.php" }
                     }
                 },
                 {
-                    "comment": "typed property: public Type $prop — accepts built-in + custom class names",
-                    "match": "\\b(public|private|protected|static|readonly)\\s+([A-Za-z_\\x7f-\\xff][A-Za-z0-9_\\\\\\x7f-\\xff]*)\\s+(\\$[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)",
+                    "comment": ": ! 等价于 : !void（15.错误处理）",
+                    "match": "(:)\\s*(!)(?=\\s*(?:\\{|;|$))",
                     "captures": {
-                        "1": { "name": "storage.modifier.php" },
+                        "1": { "name": "punctuation.separator.type.tinyphp" },
+                        "2": { "name": "keyword.operator.type-result.tinyphp" }
+                    }
+                },
+                {
+                    "comment": "类成员：[可见性] [type] [const] NAME|$name（12.类 §属性、常量声明）",
+                    "match": "^\\s*(public|protected|private)?\\s*(\\??(?:bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|[A-Z_][A-Za-z0-9_\\\\]*)(?:\\[\\])*)\\s+(const\\s+)?([A-Z][A-Za-z0-9_]*|\\$[A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": {
+                        "1": { "name": "storage.modifier.tinyphp" },
                         "2": { "name": "entity.name.type.class.php" },
-                        "3": { "name": "variable.other.property.php" }
+                        "3": { "name": "storage.modifier.tinyphp" },
+                        "4": { "name": "variable.other.property.tinyphp" }
+                    }
+                },
+                {
+                    "comment": "ClassName:: / self:: / parent:: / static::（12.类 §静态成员）",
+                    "match": "(\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*|self|parent|static)\\s*(?=::)",
+                    "captures": { "1": { "name": "entity.name.type.class.php" } }
+                },
+                {
+                    "comment": "->member / ?->member / ::member：成员与方法访问",
+                    "match": "(?:->|\\?->|::)\\s*([A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": { "1": { "name": "variable.other.property.tinyphp" } }
+                },
+                {
+                    "comment": "new Type / extends Base / implements I1, I2 — 类型名",
+                    "match": "\\b(new|extends|implements)\\s+(\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\s*,\\s*\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*)*)",
+                    "captures": {
+                        "1": { "name": "storage.type.class.tinyphp" },
+                        "2": { "name": "entity.name.type.class.php" }
+                    }
+                },
+                {
+                    "comment": "Point{x: 1.0, y: 2.0} / Point{1.0, 2.0} — struct 字面量（17.结构体）",
+                    "match": "\\b([A-Z][A-Za-z0-9_]*)(?=\\{)",
+                    "captures": { "1": { "name": "entity.name.type.class.php" } }
+                }
+            ]
+        },
+        "variable-declarations": {
+            "patterns": [
+                {
+                    "comment": "[var] $name[:Type] [= value]; — 变量声明（03.变量），类型使用冒号标记",
+                    "match": "(var)?\\s*(\\$[A-Za-z_][A-Za-z0-9_]*)\\s*(:)\\s*(\\??[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*|\\([^)]*\\)\\[\\])",
+                    "captures": {
+                        "1": { "name": "storage.modifier.tinyphp" },
+                        "2": { "name": "variable.other.php" },
+                        "3": { "name": "punctuation.separator.type.tinyphp" },
+                        "4": { "name": "entity.name.type.class.php" }
+                    }
+                },
+                {
+                    "match": "\\b(var)\\s+(\\$[A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": {
+                        "1": { "name": "storage.modifier.tinyphp" },
+                        "2": { "name": "variable.other.php" }
+                    }
+                }
+            ]
+        },
+        "constant-declarations": {
+            "patterns": [
+                {
+                    "comment": "[const] NAME[:Type] [= value]; — 普通常量，const 可省略（07.常量）",
+                    "match": "^\\s*(const)?\\s*([A-Z][A-Za-z0-9_]*)\\s*(?:(:)\\s*([A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*))?\\s*(?==)",
+                    "captures": {
+                        "1": { "name": "storage.modifier.tinyphp" },
+                        "2": { "name": "constant.other.tinyphp" },
+                        "3": { "name": "punctuation.separator.type.tinyphp" },
+                        "4": { "name": "entity.name.type.class.php" }
                     }
                 }
             ]
@@ -731,184 +349,155 @@
         "keywords": {
             "patterns": [
                 {
-                    "name": "keyword.control.php",
-                    "match": "\\b(if|else|elseif|for|while|do|foreach|switch|case|default|break|continue|return|goto|match|defer)\\b"
+                    "comment": "控制流：if / else if / match / for / break / continue / goto / return（09.控制流）",
+                    "name": "keyword.control.tinyphp",
+                    "match": "\\b(if|else|match|for|as|break|continue|goto|return)\\b"
                 },
                 {
-                    "comment": "yield / yield from — Generator keywords (TinyPHP ✅ via minicoro)",
-                    "name": "keyword.control.generator.php",
-                    "match": "\\byield\\s+from\\b|\\byield\\b"
+                    "comment": "or 仅用于错误兜底 or { }（15.错误处理），不是逻辑或",
+                    "name": "keyword.control.error-fallback.tinyphp",
+                    "match": "\\bor\\b(?=\\s*\\{)"
                 },
                 {
-                    "comment": "Property Hook get/set (PHP 8.4, TinyPHP ✅) — only inside property hook block { get => ...; set => ...; }",
-                    "name": "keyword.control.hook.php",
-                    "match": "\\b(get|set)\\b(?=\\s*(?:=>|\\{))"
+                    "comment": "声明与可见性（04.函数、12.类、10.命名空间）",
+                    "name": "storage.modifier.tinyphp",
+                    "match": "\\b(public|protected|private|static|const|var)\\b"
                 },
                 {
-                    "comment": "error() is TinyPHP shorthand for throw new Exception($msg)",
-                    "name": "keyword.control.exception.php",
-                    "match": "\\b(try|catch|finally|throw)\\b|\\berror\\b(?=\\s*\\()"
-                },
-                {
-                    "name": "keyword.other.php",
-                    "match": "\\b(new|clone|instanceof|use|as|namespace|echo|print|global|unset|exit|die|list|and|or|xor|parent|self)\\b"
-                },
-                {
-                    "name": "storage.modifier.php",
-                    "match": "\\b(public|private|protected|static|final|abstract|readonly|const)\\b"
-                },
-                {
-                    "name": "storage.type.class.php",
-                    "match": "\\b(class|interface|trait|enum|extends|implements)\\b"
-                },
-                {
-                    "name": "storage.type.function.php",
+                    "name": "storage.type.function.tinyphp",
                     "match": "\\b(function|fn)\\b"
                 },
                 {
-                    "name": "keyword.other.type.php",
-                    "match": "\\b(int|float|string|bool|void|never|mixed|array|object|callable|iterable)\\b"
-                },
-                {
-                    "name": "support.function.construct.php",
-                    "match": "\\b(__construct|__destruct)\\b"
-                },
-                {
-                    "name": "support.function.builtin.tinyphp",
-                    "match": "\\b(var_dump|print_r|count|isset|empty|unset|error|exit|die|time|date|sleep|usleep|hrtime|microtime|mktime|strtotime|uniqid|is_int|is_float|is_string|is_bool|is_array|is_object|is_null|is_callable|is_resource|is_numeric|gettype|getenv|putenv|intval|floatval|strval|boolval|abs|round|ceil|floor|sqrt|pow|pi|fmod|deg2rad|rad2deg|intdiv|sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|exp|log|log10|is_finite|is_infinite|is_nan|rand|mt_rand|random_int|random_bytes|ctype_alnum|ctype_alpha|ctype_cntrl|ctype_digit|ctype_graph|ctype_lower|ctype_print|ctype_punct|ctype_space|ctype_upper|ctype_xdigit|preg_match|preg_match_all|preg_replace|preg_split|preg_grep|preg_quote|preg_last_error|preg_last_error_msg|iconv|iconv_strlen|iconv_strpos|iconv_substr|iconv_get_encoding|iconv_set_encoding|iconv_mime_encode|iconv_mime_decode|filter_var|filter_list|filter_id|password_hash|password_verify|pcntl_fork|pcntl_wait|pcntl_waitpid|pcntl_exec|pcntl_alarm|pcntl_get_last_error|pcntl_strerror|posix_getpid|posix_getppid|posix_getuid|posix_geteuid|posix_getgid|posix_getegid|posix_getcwd|posix_isatty|posix_kill|posix_strerror|posix_get_last_error|posix_ttyname|posix_uname|posix_times|exif_imagetype|exif_read_data|exif_thumbnail|exif_tagname|exif_make_test_jpeg|exif_make_test_jpeg_ex|exif_make_test_tiff|exif_make_test_header|gregoriantojd|jdtogregorian|juliantojd|jdtojulian|jewishtojd|jdtojewish|jdtojewish_str|jewish_month_name|frenchtojd|jdtofrench|cal_days_in_month|cal_from_jd|cal_to_jd|cal_info|easter_date|easter_days|finfo_open|finfo_file|finfo_buffer|finfo_close|finfo_set_flags|mime_content_type|file_get_contents|file_put_contents|gzcompress|gzuncompress|gzencode|gzdecode|gzdeflate|gzinflate|zlib_encode|zlib_decode|gzopen|gzclose|gzread|gzwrite|gzputs|gzeof|gzgets|gzgetc|gzrewind|gzseek|gztell|gzpassthru|gzflush|gzfile|readgzfile|deflate_init|deflate_add|inflate_init|inflate_add|inflate_get_status|inflate_get_read_len|zip_open|zip_close|zip_num_files|zip_get_error_string|zip_locate|zip_read|zip_stat|zip_entry_name|zip_entry_filesize|zip_entry_compressedsize|zip_entry_compressionmethod|zip_entry_open|zip_entry_read|zip_entry_close|zip_add_file|zip_add_dir|zip_delete|zip_rename|stream_close|stream_last_error|stream_strerror|stream_set_blocking|stream_set_read_buffer|stream_set_write_buffer|stream_set_timeout|stream_isatty|stream_select|stream_get_contents|stream_get_line|stream_get_meta_data|stream_socket_server|stream_socket_accept|stream_socket_client|stream_socket_recvfrom|stream_socket_sendto|stream_socket_get_name|stream_socket_shutdown|stream_socket_enable_crypto|stream_socket_pair|openssl_ctx_new|openssl_ctx_free|openssl_ctx_use_certificate_file|openssl_ctx_use_private_key_file|openssl_ctx_set_verify|openssl_ctx_set_options|openssl_ssl_new|openssl_ssl_free|openssl_ssl_set_fd|openssl_ssl_connect|openssl_ssl_accept|openssl_ssl_read|openssl_ssl_write|openssl_ssl_shutdown|openssl_ssl_get_cipher_name|openssl_ssl_get_version|openssl_error_string|openssl_encrypt|openssl_decrypt|openssl_random_pseudo_bytes|openssl_digest|strtr2|strlen|substr|str_replace|str_contains|str_starts_with|str_ends_with|str_pad|str_split|strrev|str_repeat|strtr|strcmp|strcasecmp|strpos|strrpos|stripos|strripos|explode|implode|trim|ltrim|rtrim|strtolower|strtoupper|ucfirst|lcfirst|ucwords|nl2br|wordwrap|chr|ord|printf|sprintf|number_format|bin2hex|hex2bin|md5|sha1|sha256|sha512|crc32|hash|hash_hmac|base_convert|dechex|hexdec|decoct|octdec|decbin|bindec|max|min|json_encode|json_decode|json_validate|base64_encode|base64_decode|urlencode|urldecode|htmlspecialchars|htmlspecialchars_decode|mb_strlen|mb_substr|mb_strpos|array_keys|array_values|array_merge|array_slice|array_unique|array_reverse|array_diff|array_intersect|array_push|array_pop|array_shift|array_unshift|sort|rsort|shuffle|asort|arsort|ksort|krsort|uasort|usort|in_array|array_key_exists|array_search|array_fill|array_column|array_count_values|array_pad|array_combine|array_chunk|array_flip|array_is_list|array_sum|array_product|array_map|array_filter|array_reduce|get_class|get_parent_class|is_a|is_subclass_of|class_exists|method_exists|property_exists|atan2|hypot|get_object_vars|chan_select)\\b"
-                },
-                {
-                    "comment": "TinyPHP built-in classes: Generator / Thread / Mutex / Channel / Future / stdClass / etc.",
-                    "name": "support.class.builtin.tinyphp",
-                    "match": "\\b(Generator|Thread|Mutex|CondVar|WaitGroup|Parallel|Channel|Future|Resource|File|stdClass|Exception|RuntimeException|ChannelClosedException|FutureRejectedException)\\b"
+                    "name": "entity.name.type.class.php",
+                    "match": "\\b(self|parent)\\b"
                 }
             ]
         },
-
+        "constants": {
+            "patterns": [
+                { "name": "constant.language.tinyphp", "match": "\\b(true|false|null)\\b" },
+                { "name": "support.constant.tinyphp", "match": "\\bTPHP_VERSION\\b" }
+            ]
+        },
+        "types": {
+            "patterns": [
+                {
+                    "comment": "基本类型（05.基本类型）：int=i32, float=f32",
+                    "name": "keyword.other.type.tinyphp",
+                    "match": "\\b(bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|void)\\b"
+                }
+            ]
+        },
+        "operators": {
+            "patterns": [
+                {
+                    "comment": "管道 |> 与占位符 ##（16.运算符 §管道）",
+                    "name": "keyword.operator.pipe.tinyphp",
+                    "match": "\\|>|##"
+                },
+                {
+                    "name": "keyword.operator.nullsafe.tinyphp",
+                    "match": "\\?->"
+                },
+                {
+                    "name": "keyword.operator.member.tinyphp",
+                    "match": "->|::"
+                },
+                {
+                    "comment": "in / !in 成员判断（09.控制流 §in）",
+                    "name": "keyword.operator.membership.tinyphp",
+                    "match": "\\b!in\\b|\\bin\\b"
+                },
+                {
+                    "comment": "可空 ?T 前缀，必须紧贴类型（14.可空类型）；放在三元 ? 之前",
+                    "name": "keyword.operator.nullable.tinyphp",
+                    "match": "\\?(?=[A-Za-z_(])"
+                },
+                {
+                    "comment": "赋值与自增自减（16.运算符 §优先级表）",
+                    "name": "keyword.operator.assignment.tinyphp",
+                    "match": "\\+=|-=|\\*=|/=|%=|\\+\\+|--|="
+                },
+                {
+                    "name": "keyword.operator.comparison.tinyphp",
+                    "match": "==|!=|<=|>=|<|>"
+                },
+                {
+                    "name": "keyword.operator.logical.tinyphp",
+                    "match": "&&|\\|\\||!"
+                },
+                {
+                    "comment": "闭区间 ..（16.运算符 §区间），优先级低于加减、高于比较",
+                    "name": "keyword.operator.range.tinyphp",
+                    "match": "\\.\\.(?!\\.)"
+                },
+                {
+                    "name": "keyword.operator.variadic.tinyphp",
+                    "match": "\\.\\.\\."
+                },
+                {
+                    "comment": "强制类型转换 (Type)expr（05.基本类型 §强制类型转换）",
+                    "name": "keyword.operator.cast.tinyphp",
+                    "match": "\\((?:bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64)\\)"
+                },
+                {
+                    "name": "keyword.operator.arithmetic.tinyphp",
+                    "match": "\\+|-|\\*|/|%|~|&"
+                },
+                {
+                    "name": "keyword.operator.ternary.tinyphp",
+                    "match": "\\?|:"
+                },
+                {
+                    "name": "keyword.operator.arrow.tinyphp",
+                    "match": "=>"
+                }
+            ]
+        },
         "variables": {
             "patterns": [
-                {
-                    "name": "variable.other.php",
-                    "match": "\\$[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*"
-                },
-                {
-                    "name": "variable.language.this.php",
-                    "match": "\\$this\\b"
-                }
-            ]
-        },
-
-        "inline": {
-            "comment": "Patterns used inside function call parentheses (supports nested calls)",
-            "patterns": [
-                { "include": "#comments" },
-                { "include": "#strings" },
-                { "include": "#constants" },
-                { "include": "#namespace-paths" },
-                { "include": "#c-interop" },
-                { "include": "#functions" },
-                { "include": "#variables" },
-                { "include": "#numbers" },
-                { "include": "#keywords" },
-                { "include": "#type-declarations" },
-                { "include": "#operators" }
-            ]
-        },
-        "functions": {
-            "patterns": [
-                {
-                    "name": "meta.function-call.php",
-                    "begin": "([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)\\s*(\\()",
-                    "end": "\\)",
-                    "beginCaptures": {
-                        "1": { "name": "entity.name.function.php" },
-                        "2": { "name": "punctuation.definition.arguments.begin.php" }
-                    },
-                    "endCaptures": {
-                        "0": { "name": "punctuation.definition.arguments.end.php" }
-                    },
-                    "patterns": [{ "include": "#inline" }]
-                }
-            ]
-        },
-
-        "operators": {
-            "comment": "Type casting, reference params, labels",
-            "patterns": [
-                {
-                    "comment": "(int)/(float)/(string)/(bool)/(object) type cast (GRAMMAR.md §9, object cast: array→stdClass)",
-                    "match": "\\((int|float|string|bool|object)\\)",
-                    "captures": {
-                        "1": { "name": "keyword.other.type.php" }
-                    }
-                },
-                {
-                    "comment": "Pipe operator |> (TinyPHP extension, PHP 8.4 RFC)",
-                    "match": "\\|>",
-                    "name": "keyword.operator.pipe.tinyphp"
-                },
-                {
-                    "comment": "nullsafe arrow ?->",
-                    "match": "\\?->",
-                    "name": "keyword.operator.nullsafe.tinyphp"
-                },
-                {
-                    "comment": "spread operator ... (array unpacking)",
-                    "match": "\\.\\.\\.",
-                    "name": "keyword.operator.spread.tinyphp"
-                },
-                {
-                    "comment": "reference param: int &$var",
-                    "match": "(?<=[\\s(,])&(?=\\$[a-zA-Z_])",
-                    "name": "keyword.operator.reference.php"
-                },
-                {
-                    "comment": "label for goto: IDENTIFIER: (excludes control-flow keywords like default:/case:/else:)",
-                    "match": "^\\s*(?!default\\s*:|case\\s*:|else\\s*:)([a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)\\s*:(?!:)",
-                    "captures": {
-                        "1": { "name": "entity.name.label.php" }
-                    }
-                },
-                {
-                    "comment": "compound assignment: += -= *= /= .= %= &= |= ^= <<= >>= **= ??=",
-                    "match": "\\+=|-=|\\*=|/=|\\.=|%=|&=|\\|=|\\^=|<<=|>>=|\\*\\*=|\\?\\?=",
-                    "name": "keyword.operator.assignment.php"
-                },
-                {
-                    "comment": "comparison <=> spaceship",
-                    "match": "<=>",
-                    "name": "keyword.operator.comparison.php"
-                },
-                {
-                    "comment": "coalesce ??",
-                    "match": "\\?\\?",
-                    "name": "keyword.operator.coalesce.php"
-                },
-                {
-                    "comment": "power **",
-                    "match": "\\*\\*",
-                    "name": "keyword.operator.arithmetic.php"
-                }
+                { "name": "variable.language.this.tinyphp", "match": "\\$this\\b" },
+                { "name": "variable.other.php", "match": "\\$[A-Za-z_][A-Za-z0-9_]*" }
             ]
         },
         "numbers": {
             "patterns": [
-                { "comment": "Float with optional underscores: 3_14.15_92, 1e10, 1.5E-3",
-                  "name": "constant.numeric.float.php",
-                  "match": "\\b([0-9][0-9_]*\\.[0-9][0-9_]*([eE][+-]?[0-9]+)?|[0-9][0-9_]*[eE][+-]?[0-9]+)\\b" },
-                { "comment": "Hex: 0x1F, 0xFF_FF (underscores allowed)",
-                  "name": "constant.numeric.hex.php",
-                  "match": "\\b0[xX][0-9a-fA-F_]+\\b" },
-                { "comment": "Binary: 0b1010, 0b1010_1010",
-                  "name": "constant.numeric.binary.php",
-                  "match": "\\b0[bB][01_]+\\b" },
-                { "comment": "Octal: 0o777 (TinyPHP extension, PHP 8.1+)",
-                  "name": "constant.numeric.octal.php",
-                  "match": "\\b0[oO][0-7_]+\\b" },
-                { "comment": "Decimal with underscores: 1_000_000",
-                  "name": "constant.numeric.decimal.php",
-                  "match": "\\b([1-9][0-9_]*)\\b" },
-                { "name": "constant.numeric.php", "match": "\\b0\\b" }
+                {
+                    "name": "constant.numeric.float.tinyphp",
+                    "match": "\\b(?:[0-9]+\\.[0-9]+(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)\\b"
+                },
+                {
+                    "name": "constant.numeric.integer.tinyphp",
+                    "match": "\\b[0-9]+\\b"
+                },
+                {
+                    "comment": "match 范围模式中的字符字面量 `0`..`9`（09.控制流 §范围模式）",
+                    "name": "constant.character.tinyphp",
+                    "match": "`(?:\\\\.|[^`])`"
+                }
+            ]
+        },
+        "function-calls": {
+            "patterns": [
+                {
+                    "name": "meta.function-call.tinyphp",
+                    "begin": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
+                    "end": "\\)",
+                    "beginCaptures": {
+                        "1": { "name": "entity.name.function.php" },
+                        "2": { "name": "punctuation.definition.arguments.begin.tinyphp" }
+                    },
+                    "endCaptures": { "0": { "name": "punctuation.definition.arguments.end.tinyphp" } },
+                    "patterns": [
+                        { "include": "#comments" },
+                        { "include": "#strings" },
+                        { "include": "#constants" },
+                        { "include": "#operators" },
+                        { "include": "#variables" },
+                        { "include": "#numbers" },
+                        { "include": "#function-calls" }
+                    ]
+                }
             ]
         }
     }

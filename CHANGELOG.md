@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased] - TinyPHPGrammar 对齐重构
+
+### Changed
+- 语法高亮、补全词表、片段、格式化与诊断全部改为以 TinyPHPGrammar（README + 01~17 章）为准；移除 PHP 标签、预处理指令、注解、C 互操作及 PHP 遗留控制流/运算符。
+- 文件关联只保留 `.tp`；内置函数词表收敛到规范定义的 8 个。
+- 诊断修正：`?T` / `!T` 合法，`?` 必须紧贴类型，参数类型必填，可变参数与引用参数按规范处理。
+
+### Added
+- `npm test`：语法结构测试、规范边界诊断测试与按 TinyPHPGrammar 01~17 章组织的逐章检查；`test/regression.tp` 规范内回归样例。
+
 ## [0.1.1] - 2026-08-08
 
 ### Fixed

@@ -54,12 +54,7 @@
                     "tinyphp"
                 ],
                 "extensions": [
-                    ".tphp",
-                    ".php",
-                    ".inc"
-                ],
-                "filenames": [
-                    "tphp.php"
+                    ".tp"
                 ],
                 "configuration": "./language-configuration.json",
                 "icon": {
@@ -72,12 +67,7 @@
             {
                 "language": "tinyphp",
                 "scopeName": "source.tinyphp",
-                "path": "./syntaxes/tinyphp.tmLanguage.json",
-                "embeddedLanguages": {
-                    "text.html.derivative": "html",
-                    "source.css": "css",
-                    "source.js": "javascript"
-                }
+                "path": "./syntaxes/tinyphp.tmLanguage.json"
             }
         ],
         "snippets": [
@@ -146,7 +136,7 @@
                 "tinyphp.inlayHints.showParameterTypes": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Show grey type hints for untyped function/method parameters (type is optional in TinyPHP)."
+                    "description": "Show inferred type hints for function/method parameters that are missing a required type annotation."
                 },
                 "tinyphp.inlayHints.showConstantTypes": {
                     "type": "boolean",
@@ -171,9 +161,7 @@
                         "type": "string"
                     },
                     "default": [
-                        "*.tphp",
-                        "*.php",
-                        "*.inc"
+                        "*.tp"
                     ],
                     "description": "File associations for TinyPHP analysis."
                 }
@@ -186,18 +174,16 @@
                     "comments": false,
                     "strings": true
                 }
-            },
-            "emmet.includeLanguages": {
-                "tinyphp": "html"
             }
         }
     },
     "scripts": {
-        "vscode:prepublish": "webpack --mode production",
+        "vscode:prepublish": "tsc -p server/tsconfig.json && webpack --mode production",
         "webpack": "webpack --mode development",
         "watch": "webpack --mode development --watch",
-        "compile": "tsc -b",
-        "lint": "tslint -p tsconfig.json"
+        "compile": "tsc -b && tsc -p server/tsconfig.json",
+        "lint": "tslint -p tsconfig.json",
+        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js"
     },
     "devDependencies": {
         "@types/node": "^20.0.0",

@@ -29,8 +29,8 @@
     },
     "folding": {
         "markers": {
-            "start": "^\\s*(//|#)\\s*region\\b",
-            "end": "^\\s*(//|#)\\s*endregion\\b"
+            "start": "^\\s*//\\s*region\\b",
+            "end": "^\\s*//\\s*endregion\\b"
         }
     },
     "onEnterRules": [
@@ -56,10 +56,10 @@
             "action": { "indentAction": "none", "removeText": 1 }
         },
         {
-            "beforeText": "^\\s+([^{i\\s]|i(?!f\\b))",
-            "previousLineText": "^\\s*(((else ?)?if|for(each)?|while)\\s*\\(.*\\)\\s*|else\\s*)$",
+            "beforeText": "^\\s+[^\\s}]",
+            "previousLineText": "^\\s*((else\\s+)?if|for|match)\\s*\\(.*\\)\\s*|else\\s*$",
             "action": { "indentAction": "outdent" }
         }
     ],
-    "wordPattern": "(-?\\d*\\.\\d\\w*)|([^\\`\\~\\!\\@\\#\\%\\^\\&\\*\\(\\)\\-\\=\\+\\[\\{\\]\\}\\\\\\|\\;\\:\\'\\\"\\,\\.\\<\\>\\/\\?\\s]+)"
+    "wordPattern": "([A-Za-z_$][A-Za-z0-9_$\\\\]*)|([0-9]+(\\.[0-9]+)?)"
 }
