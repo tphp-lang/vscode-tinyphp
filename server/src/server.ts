@@ -27,7 +27,10 @@ import {
     Definition,
     InlayHint,
     InlayHintParams,
-    InlayHintKind
+    InlayHintKind,
+    SemanticTokens,
+    SemanticTokensParams,
+    uinteger
 } from 'vscode-languageserver/node';
 
 import {
@@ -87,7 +90,13 @@ connection.onInitialize((params: InitializeParams) => {
             documentFormattingProvider: true,
             documentRangeFormattingProvider: true,
             // Inlay hints (grey type annotations)
-            inlayHintProvider: true
+            inlayHintProvider: true,
+            // Semantic tokens：现代主题（Dark+ 等）的函数名/类型色主要来自语义高亮，
+            // 纯 TextMate 的 entity.name.function 在多数主题无配色规则（截图实测函数名发白）
+            semanticTokensProvider: {
+                legend: { tokenTypes: SEMANTIC_TOKEN_TYPES, tokenModifiers: [] },
+                full: true
+            }
         }
     };
 
@@ -145,7 +154,7 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
     // 规范外的 PHP/C 语法：只报错，不提供补全/高亮
     const forbidden: { re: RegExp; message: string }[] = [
         {
-            re: /\b(?:while|do|foreach|switch|try|catch|finally|throw|yield|trait|echo|global|unset|die|exit|list|instanceof|final|abstract|readonly|declare|eval|include|require|call_user_func(?:_array)?|assert|create_function|compact|extract|debug_backtrace|get_defined_vars|func_get_args)\b/g,
+            re: /\b(?:while|do|foreach|switch|try|catch|finally|throw|yield|trait|echo|global|unset|die|exit|list|final|abstract|readonly|declare|eval|(?<!#)include|require|call_user_func(?:_array)?|assert|create_function|compact|extract|debug_backtrace|get_defined_vars|func_get_args)\b/g,
             message: '该关键字/函数不在 TinyPHP 语法规范内。控制流只有 if/match/for，错误用 ?T / !T + or { }，输出用 print/println/printf。'
         },
         {
@@ -169,6 +178,7 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
         { re: /:\s*\?(?=\s*(?:;|\{|$))/g, message: '单独的 ? 不是合法类型，需写 ?T 或 !T（04.函数 §返回类型）。' },
         { re: /(?<=[:,(=])\s*\?\s+(?=[A-Za-z_(])/g, message: '? 必须紧贴类型名，不能写 "? int"（14.可空类型）。' },
         { re: /\?[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/g, message: '引用参数不能是可空类型（16.运算符 §引用不能做的事）。' },
+        { re: /&\s*[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/g, message: '指针不得再作引用参数：&int &$x 编译错误（18.与C互操作 §取地址）。' },
         { re: /&\s*\.\.\.\s*\$|\.\.\.\s*[A-Za-z_][\w\\]*\s*&/g, message: '引用与可变参数不能组合（16.运算符 §引用不能做的事）。' },
         { re: /\d\s*\.\.\.|\$\w+\s*\.\.\./g, message: '「...」不是区间运算符，闭区间写作 ..（16.运算符 §区间）。' }
     ];
@@ -221,8 +231,8 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
                 '构造函数和析构函数不写返回类型（12.类）。');
         }
 
-        // 常量名首字母必须大写；常量不可可空（07.常量）
-        let constName = code.match(/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=/);
+        // 常量名首字母必须大写；常量不可可空（07.常量）。(?!>) 排除 match 模式箭头 else =>（09.控制流）
+        let constName = code.match(/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=(?!>)/);
         if (constName) {
             let pos = line.indexOf(constName[1]);
             pushDiag(diagnostics, i, pos, constName[1].length, DiagnosticSeverity.Error,
@@ -284,15 +294,10 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
                 '变量必须有类型或初值，否则无法在编译期确定类型（03.变量）。');
         }
 
-        // 调用处不写 &、不支持引用变量赋值（16.运算符 §引用）
-        let callRef = code.match(/[(,=]\s*&\s*\$/);
-        if (callRef) {
-            let pos = line.indexOf(callRef[0]);
-            pushDiag(diagnostics, i, pos, callRef[0].length, DiagnosticSeverity.Error,
-                '引用只在参数声明处标注，调用处不写 &，也不支持 $r = &$a 引用变量（16.运算符 §引用）。');
-        }
+        // 调用处不写 & 的诊断已删除：18.与C互操作引入表达式位取地址 &$x（指针实参、$p = &$x 均合法），
+        // 与声明位引用参数按位置消歧，LSP 无法可靠区分，交给编译器检查。
 
-        // 引用参数不能带默认值（16.运算符 §引用不能做的事）
+        // 引用参数不能带默认值（16.运算符 §引用不能做的事；声明位规则不变）
         let refDefault = code.match(/&\s*\$[A-Za-z_]\w*\s*=(?!=)/);
         if (refDefault) {
             let pos = line.indexOf(refDefault[0]);
@@ -335,6 +340,57 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
             let pos = line.search(/\b(?:extends|implements)\b/);
             pushDiag(diagnostics, i, pos, 9, DiagnosticSeverity.Error,
                 'enum 不支持继承，也不能 implements 接口（11.枚举）。');
+        }
+
+        // 裸 $this 插值编译报错（06.字符串；编译器：$this cannot be interpolated bare; use {$this->prop}）
+        for (let m of line.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+            let bareThis = m[1].match(/(?<![\\{])\$this\b/);
+            if (bareThis) {
+                let pos = line.indexOf('$this', m.index!);
+                pushDiag(diagnostics, i, pos, 5, DiagnosticSeverity.Error,
+                    '裸 $this 不能插值（会得到 "hello ->name"），请写 {$this->prop}（06.字符串）。');
+            }
+        }
+
+        // 18.与C互操作 §4：# 指令只开放 6 个（顶层限制与 #if 块内嵌套交给编译器精确检查）
+        let hashDir = code.match(/^\s*#\s*([A-Za-z_]\w*)/);
+        if (hashDir) {
+            const allowed = ['include', 'flag', 'pkgconfig', 'if', 'elseif', 'else'];
+            if (!allowed.includes(hashDir[1])) {
+                let pos = line.indexOf('#');
+                pushDiag(diagnostics, i, pos, 1, DiagnosticSeverity.Error,
+                    `未知的预处理指令 #${hashDir[1]}；只开放 #include / #flag / #if / #elseif / #else / #pkgconfig（18.与C互操作 §4）。`);
+            }
+        }
+
+        // 18.与C互操作：C_ 是保留前缀（声明名不得以 C_ 开头；extern 函数除外）
+        if (!/^\s*extern\b/.test(code)) {
+            let cDecl = code.match(/\b(?:function|class|struct|interface|enum)\s+(C_[A-Za-z0-9_]*)/);
+            let cNs = !cDecl ? code.match(/^\s*namespace\s+(C_[A-Za-z0-9_]*)/) : null;
+            let cName = cDecl ? cDecl[1] : (cNs ? cNs[1] : null);
+            if (cName) {
+                let pos = line.indexOf(cName);
+                pushDiag(diagnostics, i, pos, cName.length, DiagnosticSeverity.Error,
+                    'C_ 是互操作保留前缀：声明名（函数/类/struct/接口/枚举/命名空间）不得以 C_ 开头（18.与C互操作）。');
+            }
+        }
+
+        // extern 签名类型白名单（18.与C互操作 §1）：禁 string/数组/!T/引用参数/默认参数/fn 类型
+        let externSig = code.match(/^\s*extern\s+fn\s+[A-Za-z_]\w*\s*\(([^)]*)\)\s*:\s*([^;]+);/);
+        if (externSig) {
+            const sigBody = externSig[1] + '):' + externSig[2];
+            let bad = '';
+            if (/\bstring\b/.test(sigBody)) bad = 'string（经 voidptr + cStr/strFromC 桥接）';
+            else if (/\[\]/.test(sigBody)) bad = '数组类型';
+            else if (/![A-Za-z_(]/.test(sigBody)) bad = '!T';
+            else if (/\bfn\b/.test(sigBody)) bad = 'fn 类型（C 回调用 cfun）';
+            else if (/[\w\]]\s*&\s*\$/.test(sigBody)) bad = '引用参数（指针用 &T）';
+            else if (/=\s*[^=]/.test(sigBody)) bad = '默认参数';
+            if (bad) {
+                let pos = line.indexOf('extern');
+                pushDiag(diagnostics, i, pos, 6, DiagnosticSeverity.Error,
+                    `extern 签名禁止 ${bad}；签名类型限 C 能理解的白名单（18.与C互操作 §1）。`);
+            }
         }
 
         // 命名空间只用分号形式（10.命名空间）
@@ -1778,6 +1834,107 @@ connection.onDidChangeConfiguration(change => {
             (change.settings.tinyphp || defaultSettings)
         );
     }
+});
+
+// ============================================================================
+// Semantic tokens：现代主题（Dark+ 等）的函数名/类型/属性色主要来自语义高亮，
+// 纯 TextMate 的 entity.name.function 在多数主题无配色规则，函数名会回落成白色。
+// 仅接管 TextMate 有缺口的部分（function/type/property），variable 一并给出以统一。
+// ============================================================================
+const SEMANTIC_TOKEN_TYPES = ['function', 'type', 'property', 'variable'];
+const SEMANTIC_FUNCTION = 0;
+const SEMANTIC_TYPE = 1;
+const SEMANTIC_PROPERTY = 2;
+const SEMANTIC_VARIABLE = 3;
+
+// 不作为函数调用的关键字（后面跟 ( 的控制结构）
+const CALL_EXCLUDE = new Set([
+    'if', 'else', 'for', 'match', 'while', 'switch', 'fn', 'function', 'catch',
+    'new', 'return', 'use', 'echo', 'die', 'exit', 'list', 'unset', 'declare',
+    'eval', 'include', 'require', 'elseif', 'export'
+]);
+
+interface SemanticTokenSpan { startChar: number; length: number; typeIdx: number; }
+
+// 标记行内哪些字符是"代码"（排除字符串与注释内容）
+function computeCodeMask(line: string, stateRef: { blockComment: boolean }): boolean[] {
+    const mask = new Array<boolean>(line.length).fill(false);
+    for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        const n = line[i + 1];
+        if (stateRef.blockComment) {
+            if (c === '*' && n === '/') { stateRef.blockComment = false; i++; }
+            continue;
+        }
+        if (c === '/' && n === '/') break; // 行注释
+        if (c === '/' && n === '*') { stateRef.blockComment = true; i++; continue; }
+        if (c === '"' || c === "'") {
+            const quote = c;
+            i++;
+            while (i < line.length) {
+                if (line[i] === '\\') { i++; }
+                else if (line[i] === quote) { break; }
+                i++;
+            }
+            continue;
+        }
+        mask[i] = true;
+    }
+    return mask;
+}
+
+function scanSemanticLine(line: string, stateRef: { blockComment: boolean }): SemanticTokenSpan[] {
+    const mask = computeCodeMask(line, stateRef);
+    const found = new Map<number, { length: number; typeIdx: number }>();
+    const add = (start: number, length: number, typeIdx: number) => {
+        if (start < 0 || !mask[start] || !mask[start + length - 1]) return;
+        const existing = found.get(start);
+        // 数值小的类型优先（function > type > property > variable）
+        if (existing === undefined || typeIdx < existing.typeIdx) found.set(start, { length, typeIdx });
+    };
+
+    // 函数：声明名 function name / fn name，调用 name(
+    for (const m of line.matchAll(/\b(?:function|fn)\s+([A-Za-z_]\w*)/g)) {
+        add(m.index! + m[0].length - m[1].length, m[1].length, SEMANTIC_FUNCTION);
+    }
+    for (const m of line.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)) {
+        if (!CALL_EXCLUDE.has(m[1])) add(m.index!, m[1].length, SEMANTIC_FUNCTION);
+    }
+    // 类型：基本类型 / voidptr / cfun / C_ 句柄
+    for (const m of line.matchAll(/\b(?:voidptr|bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|void|cfun)\b/g)) {
+        add(m.index!, m[0].length, SEMANTIC_TYPE);
+    }
+    for (const m of line.matchAll(/\bC_[A-Z][A-Za-z0-9_]*\b/g)) {
+        add(m.index!, m[0].length, SEMANTIC_TYPE);
+    }
+    // 属性：->member
+    for (const m of line.matchAll(/->\s*([A-Za-z_]\w*)/g)) {
+        add(m.index! + m[0].length - m[1].length, m[1].length, SEMANTIC_PROPERTY);
+    }
+    // 变量
+    for (const m of line.matchAll(/\$[A-Za-z_]\w*/g)) {
+        add(m.index!, m[0].length, SEMANTIC_VARIABLE);
+    }
+    return [...found.entries()].map(([startChar, v]) => ({ startChar, length: v.length, typeIdx: v.typeIdx }));
+}
+
+connection.languages.semanticTokens.on((params: SemanticTokensParams): SemanticTokens => {
+    const document = documents.get(params.textDocument.uri);
+    if (!document) return { data: [] };
+    const lines = document.getText().split(/\r?\n/);
+    const data: uinteger[] = [];
+    const stateRef = { blockComment: false };
+    let prevLine = 0;
+    let prevChar = 0;
+    for (let i = 0; i < lines.length; i++) {
+        const spans = scanSemanticLine(lines[i], stateRef).sort((a, b) => a.startChar - b.startChar);
+        for (const s of spans) {
+            data.push(i - prevLine, s.startChar - (i === prevLine ? prevChar : 0), s.length, s.typeIdx, 0);
+            prevLine = i;
+            prevChar = s.startChar;
+        }
+    }
+    return { data };
 });
 
 // Make the text document manager listen on the connection

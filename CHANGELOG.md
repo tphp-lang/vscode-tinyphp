@@ -1,14 +1,16 @@
 # Changelog
 
-## [Unreleased] - TinyPHPGrammar 对齐重构
+## [Unreleased] - 规范对齐重构 + C 互操作支持
 
 ### Changed
-- 语法高亮、补全词表、片段、格式化与诊断全部改为以 TinyPHPGrammar（README + 01~17 章）为准；移除 PHP 标签、预处理指令、注解、C 互操作及 PHP 遗留控制流/运算符。
-- 文件关联只保留 `.tp`；内置函数词表收敛到规范定义的 8 个。
-- 诊断修正：`?T` / `!T` 合法，`?` 必须紧贴类型，参数类型必填，可变参数与引用参数按规范处理。
+- 语法高亮、补全词表、片段、格式化与诊断全部改为以规范（`TinyPHP/doc/grammar`，01~18 章）为准；移除 PHP 标签、`C->`/`phpc_*` 旧互操作及 PHP 遗留控制流/运算符。
+- 文件关联只保留 `.tp`；内置函数词表收敛到规范定义的 10 个（04 章 8 个 + 18 章 `cStr`/`strFromC`）。
+- 诊断修正：`?T` / `!T` 合法，`?` 必须紧贴类型，参数类型必填，可变参数与引用参数按规范处理；表达式位取地址 `&$x` 合法（18 章），不再误报调用处 `&`。
 
 ### Added
-- `npm test`：语法结构测试、规范边界诊断测试与按 TinyPHPGrammar 01~17 章组织的逐章检查；`test/regression.tp` 规范内回归样例。
+- 18 章与C互操作：`voidptr` / `&T` / `cfun(...): R` / `extern fn` 高亮与补全，`#include` / `#flag` / `#if` / `#elseif` / `#else` / `#pkgconfig` 预处理指令，`#[export]` 导出注解；`C_` 保留前缀与 extern 签名白名单诊断。
+- `npm test`：语法结构测试、规范边界诊断测试、按规范 01~18 章组织的逐章检查与真实 LSP inlay hint/诊断验证（共 372 项通过）；`test/regression.tp` 规范内回归样例。
+- 类型推导 inlay hint 改为「变量:类型」后置格式；`compile` / `vscode:prepublish` 脚本纳入 server 编译。
 
 ## [0.1.1] - 2026-08-08
 

@@ -46,6 +46,14 @@ function main(): void {
     $p = Point(3.0, 4.0);
     println($p->length());
 
+    // instanceof 类型判定与收窄（13.接口）
+    $c = new Circle(2.0);
+    $shape:Shape = $c;
+    println($shape->area());
+    if ($shape instanceof Circle) {
+        println($shape->area());
+    }
+
     $scores = [90, 85, 77];
     $found = $scores->get(10) or { 0 };
     println($found);

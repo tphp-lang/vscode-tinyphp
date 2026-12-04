@@ -15,7 +15,7 @@ function assert(condition, name, detail) {
 
 // 与 server.ts 中 validateTextDocument 的规范检查保持一致
 const forbidden = [
-    { re: /\b(?:while|do|foreach|switch|try|catch|finally|throw|yield|trait|echo|global|unset|die|exit|list|instanceof|final|abstract|readonly|declare|eval|include|require|call_user_func(?:_array)?|assert|create_function|compact|extract|debug_backtrace|get_defined_vars|func_get_args)\b/, name: 'PHP 关键字/函数' },
+    { re: /\b(?:while|do|foreach|switch|try|catch|finally|throw|yield|trait|echo|global|unset|die|exit|list|final|abstract|readonly|declare|eval|(?<!#)include|require|call_user_func(?:_array)?|assert|create_function|compact|extract|debug_backtrace|get_defined_vars|func_get_args)\b/, name: 'PHP 关键字/函数' },
     { re: /\$GLOBALS\b|\bClosure::(?:bind|call|fromCallable)\b|__COMPILER_HALT_OFFSET__/, name: 'PHP 超全局/内省' },
     { re: /(?<!\|)\|(?!\||>|=)|(?<!&)\^(?!=)|(?<!<)<<(?!<)|(?<!>)>>(?!>)/, name: '位运算符' },
     { re: /\?\?=?|===|!==|<=>|\*\*|\.=|\?:/, name: '规范外运算符' },
@@ -27,6 +27,7 @@ const typeErrors = [
     { re: /:\s*\?(?=\s*(?:;|\{|$))/, name: '单独的 ?' },
     { re: /(?<=[:,(=])\s*\?\s+(?=[A-Za-z_(])/, name: '? 后有空格' },
     { re: /\?[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/, name: '引用参数可空' },
+    { re: /&\s*[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/, name: '指针作引用参数' },
     { re: /&\s*\.\.\.\s*\$|\.\.\.\s*[A-Za-z_][\w\\]*\s*&/, name: '引用与可变参数组合' },
     { re: /\d\s*\.\.\.|\$\w+\s*\.\.\./, name: '三个点不是区间' }
 ];
@@ -50,7 +51,11 @@ const validLines = [
     'function swap(int &$a, int &$b): void {',
     '    $dog:?Dog = findDog("旺财");',
     '    print("hello");',
-    '    printf("%d", 1);'
+    '    printf("%d", 1);',
+    '    $p = &$x;',
+    '    show(&$x);',
+    'extern fn C_sqrt(f64 $x): f64;',
+    '#include <stdio.h>'
 ];
 
 for (const line of validLines) {
@@ -94,8 +99,11 @@ assert(!untypedParam.test('int &$x'), 'int &$x 是合法引用参数');
 assert(untypedParam.test('&$x'), '&$x 缺少类型');
 
 console.log('\n[5] 常量命名/变量边界');
-assert(/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=/.test('name = 1;'), '小写常量名被识别');
-assert(!/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=/.test('$name = 1;'), '变量不按常量处理');
+assert(/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=(?!>)/.test('name = 1;'), '小写常量名被识别');
+assert(!/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=(?!>)/.test('$name = 1;'), '变量不按常量处理');
+assert(!/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=(?!>)/.test('else => println("Unknown"),'), 'match 模式 else => 不按常量处理（09.控制流）');
+assert(!/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=(?!>)/.test('    Dog => println("Dog"),'), 'match 模式 Dog => 不误报');
+assert(/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=(?!>)/.test('else = 1;'), '真正的 else 赋值仍被识别');
 assert(/^\s*(?:var\s+)?(\$[A-Za-z_]\w*)\s*;\s*$/.test('    $x;'), '无类型无值的变量被识别');
 assert(!/^\s*(?:var\s+)?(\$[A-Za-z_]\w*)\s*;\s*$/.test('    $x->method();'), '方法调用不误报');
 
@@ -105,25 +113,44 @@ assert(/\bstruct\s+[A-Za-z_]\w*\s+extends\b/.test('struct Rect extends Base {'),
 assert(/^\s*(?:public|protected|private)\s+(?:[A-Za-z_]\w*\s+)?([a-z]\w*)\s*=/.test('    public name = 1;'), '类常量小写名被拒绝');
 assert(!/\bstruct\s+[A-Za-z_]\w*\s+extends\b/.test('struct Rect implements Shape {'), 'struct implements 不误报');
 
-console.log('\n[3] 引用与 null 边界（14.可空类型 / 16.运算符 §引用）');
-// 引用参数：声明处 & 合法，可空引用 / 默认值 / 可变参数组合 / 调用处 & / 引用赋值 / as & 非法
+console.log('\n[3] 引用与 null 边界（14.可空类型 / 16.运算符 §引用 / 18.与C互操作）');
+// 引用参数：声明处 & 合法，可空引用 / 默认值 / 可变参数组合 / as & 非法；
+// 表达式位取地址 &$x 合法（18.与C互操作）：指针实参、$p = &$x、&$arr[0]
 assert(!typeErrors[4].re.test('function f(int &$x): void { }'), 'int &$x 合法引用参数不误报');
 assert(typeErrors[4].re.test('function bad(?int &$x): void { }'), '拒绝 ?int &$x 可空引用');
 assert(typeErrors[4].re.test('function bad(?Point &$p): void { }'), '拒绝 ?Point &$p 可空引用');
 assert(!typeErrors[4].re.test('function g(?string $name = null) { }'), '?string $name 不误报');
-assert(typeErrors[5].re.test('function bad3(int &...$xs): void { }'), '拒绝 int &...$xs');
-assert(typeErrors[5].re.test('function bad4(...int &$nums): void { }'), '拒绝 ...int &$nums');
-assert(!typeErrors[5].re.test('function ok(...int $nums): void { }'), '...int $nums 不误报');
-assert(/[(,=]\s*&\s*\$/.test('swap(&$x, $y);'), '拒绝调用处写 &（首参）');
-assert(/[(,=]\s*&\s*\$/.test('f($a, &$b);'), '拒绝调用处写 &（非首参）');
-assert(/[(,=]\s*&\s*\$/.test('$r = &$a;'), '拒绝引用变量 $r = &$a');
-assert(!/[(,=]\s*&\s*\$/.test('function f(int &$x): void { }'), '声明处 int &$x 不误报');
-assert(!/[(,=]\s*&\s*\$/.test('swap($x, $y);'), '正常调用不误报');
+assert(typeErrors[5].re.test('function bad5(&int &$x): void { }'), '拒绝指针作引用参数 &int &$x');
+assert(!typeErrors[5].re.test('function ok6(&int $p): void { }'), '指针参数 &int $p 不误报');
+assert(!typeErrors[5].re.test('function ok7(int &$x): void { }'), '普通引用参数 int &$x 不误报');
+assert(typeErrors[6].re.test('function bad3(int &...$xs): void { }'), '拒绝 int &...$xs');
+assert(typeErrors[6].re.test('function bad4(...int &$nums): void { }'), '拒绝 ...int &$nums');
+assert(!typeErrors[6].re.test('function ok(...int $nums): void { }'), '...int $nums 不误报');
+assert(!/\binclude\b/.test('#include <stdio.h>'.replace(/(?<!#)\binclude\b,?/g, '')) || !/(?<!#)\binclude\b/.test('#include <stdio.h>'), '#include 不被 include 禁令误伤');
+assert(/(?<!#)\binclude\b/.test('include "x.php";'), '裸 include 仍被拒绝');
 assert(/&\s*\$[A-Za-z_]\w*\s*=(?!=)/.test('function bad2(int &$x = 0): void { }'), '拒绝引用参数带默认值');
 assert(!/&\s*\$[A-Za-z_]\w*\s*=(?!=)/.test('function ok(int $x = 0): void { }'), '普通默认值不误报');
 assert(/\bas\s*&/.test('for ($arr as &$v) { }'), '拒绝 for 循环变量取引用');
 assert(!/\bas\s*&/.test('for ($arr as $v) { }'), 'for ($arr as $v) 不误报');
 assert(!/\bas\s*&/.test('use A\\B as C;'), 'use as 别名不误报');
+// 取地址表达式（18.与C互操作 §取地址）：合法，server.ts 已删除"调用处不写 &"诊断
+const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'src', 'server.ts'), 'utf8');
+assert(!serverSrc.includes('[(,=]'), 'server.ts 已删除"调用处不写 &"诊断（18 章取地址表达式合法）');
+
+console.log('\n[3.5] 字符串插值边界（06.字符串，与编译器 ParserExprTrait 对齐）');
+// 插值 { 后必须紧跟 $（编译器 if ($c === '{' && $raw[$i+1] === '$')），{foo()}/{CONST} 为字面量
+const bareThisRe = /"((?:[^"\\]|\\.)*)"/g;
+function hasBareThis(line) {
+    let hit = false;
+    for (const m of line.matchAll(bareThisRe)) {
+        if (/(?<![\\{])\$this\b/.test(m[1])) hit = true;
+    }
+    return hit;
+}
+assert(hasBareThis('println("hello $this->name");'), '裸 $this 插值被识别');
+assert(!hasBareThis('println("hello {$this->name}");'), '带花括号的 {$this->name} 不误报');
+assert(!hasBareThis('println("escaped \\$this ok");'), '转义 \\$this 不误报');
+assert(!hasBareThis("println('bare $this in single quotes');"), '单引号字符串不插值，不误报');
 // null 赋值边界
 assert(/\$[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w\\]*(?:\[\])*\s*=\s*null\b/.test('$a:int = null;'), '拒绝 null 赋给非空类型');
 assert(!/\$[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w\\]*(?:\[\])*\s*=\s*null\b/.test('$b:?int = null;'), '?int = null 不误报');
@@ -131,9 +158,9 @@ assert(!/\$[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w\\]*(?:\[\])*\s*=\s*null\b/.test('publ
 assert(/^\s*\$[A-Za-z_]\w*\s*=\s*null\s*;/.test('$a = null;'), '拒绝 $a = null 无法推导类型');
 assert(!/^\s*\$[A-Za-z_]\w*\s*=\s*null\s*;/.test('$a:?int = null;'), '$a:?int = null 不误报');
 // 三个点
-assert(typeErrors[6].re.test('for (0...3 as $i) { }'), '拒绝 0...3 三点区间');
-assert(!typeErrors[6].re.test('for (0..3 as $i) { }'), '0..3 闭区间不误报');
-assert(!typeErrors[6].re.test('function ok(...int $nums): void { }'), '可变参数 ... 不误报');
+assert(typeErrors[7].re.test('for (0...3 as $i) { }'), '拒绝 0...3 三点区间');
+assert(!typeErrors[7].re.test('for (0..3 as $i) { }'), '0..3 闭区间不误报');
+assert(!typeErrors[7].re.test('function ok(...int $nums): void { }'), '可变参数 ... 不误报');
 // or 兜底块之后不能再接成员访问（15.错误处理）
 assert(/\bor\s*\{[^{}]*\}\s*(?:->|::)/.test('$name = findUser(1) or { guest }->name;'), '拒绝 or 块后接 ->');
 assert(!/\bor\s*\{[^{}]*\}\s*(?:->|::)/.test('$v = $arr->get(10) or { -1 };'), 'or { v } 正常收尾不误报');

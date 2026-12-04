@@ -183,7 +183,7 @@
         "watch": "webpack --mode development --watch",
         "compile": "tsc -b && tsc -p server/tsconfig.json",
         "lint": "tslint -p tsconfig.json",
-        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js"
+        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js && node test/test-tokenize.js"
     },
     "devDependencies": {
         "@types/node": "^20.0.0",
@@ -191,6 +191,8 @@
         "@vscode/vsce": "^3.9.0",
         "ts-loader": "^9.5.0",
         "typescript": "^5.3.0",
+        "vscode-oniguruma": "^2.0.1",
+        "vscode-textmate": "^9.4.0",
         "webpack": "^5.90.0",
         "webpack-cli": "^5.1.0"
     },

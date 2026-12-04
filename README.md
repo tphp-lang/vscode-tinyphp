@@ -4,23 +4,24 @@ VS Code IDE 插件，为 TinyPHP 语言提供全面的开发体验支持。
 
 ## 关于 TinyPHP
 
-[TinyPHP](https://github.com/tphp-lang/TinyPHP) 是一门编译型、静态类型的语言，语法形态借鉴 PHP，编译目标为 C。本扩展的语法定义严格对齐 `TinyPHPGrammar` 规范（`.tp` 文件、`function main(): void` 入口、无游离代码）。
+[TinyPHP](https://github.com/tphp-lang/TinyPHP) 是一门编译型、静态类型的语言，语法形态借鉴 PHP，编译目标为 C。本扩展的语法定义严格对齐规范（`TinyPHP/doc/grammar`，01~18 章；`.tp` 文件、`function main(): void` 入口、无游离代码）。
 
 ## 功能
 
 ### 语法高亮
 
-按 `TinyPHPGrammar` 规范高亮：
+按 `TinyPHP/doc/grammar` 规范高亮：
 - 四种类型声明：`class` / `struct` / `interface` / `enum`
 - 变量与常量：`[var] $name[:Type]`、`[const] NAME[:Type]`
 - 控制流：`if` / `else if` / `match` / `for`（单一循环关键字）/ `goto`
 - 类型：`i8`…`u64`、`int` / `float` / `f32` / `f64`、`bool` / `string` / `void`，以及 `?T`、`!T`、`T[]`
-- 运算符：`->` / `?->` / `::`、`..`、`in` / `!in`、`|>` 与 `##` 占位符、`or { }` 兜底块
+- C 互操作（18 章）：`voidptr` / `&T` / `cfun(...): R` / `extern fn` / `#include` 等预处理指令 / `#[export]`
+- 运算符：`->` / `?->` / `::`、`..`、`in` / `!in`、`|>` 与 `##` 占位符、`or { }` 兜底块、一元 `*` 解引用
 - 字符串插值、`heredoc` / `nowdoc`、文档注释
 
 ### 智能感知 (IntelliSense)
 
-- **自动补全**: 规范内关键字、类型、8 个内置函数（`print`/`println`/`printf`/`error`/`strval`/`intval`/`floatval`/`boolval`）与代码片段
+- **自动补全**: 规范内关键字、类型、10 个内置函数（`print`/`println`/`printf`/`error`/`strval`/`intval`/`floatval`/`boolval` + C 桥接 `cStr`/`strFromC`）与代码片段
 - **悬停信息**: 内置函数、关键字、类型文档
 - **签名帮助**: 内置函数参数提示
 - **代码片段**: 规范内模板（main、function、struct、for、match、or、pipe 等）

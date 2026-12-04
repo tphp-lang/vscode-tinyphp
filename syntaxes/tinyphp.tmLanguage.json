@@ -5,6 +5,7 @@
     "fileTypes": ["tp"],
     "patterns": [
         { "include": "#comments" },
+        { "include": "#preprocessor" },
         { "include": "#strings" },
         { "include": "#namespace-declarations" },
         { "include": "#type-declarations" },
@@ -19,6 +20,27 @@
         { "include": "#function-calls" }
     ],
     "repository": {
+        "preprocessor": {
+            "patterns": [
+                {
+                    "comment": "#include / #flag / #pkgconfig / #if / #elseif / #else，仅文件顶层（18.与C互操作 §4）",
+                    "match": "^(\\s*)(#(?:include|flag|pkgconfig|if|elseif|else))\\b",
+                    "captures": {
+                        "1": { "name": "punctuation.whitespace.leading.tinyphp" },
+                        "2": { "name": "keyword.control.directive.tinyphp" }
+                    }
+                },
+                {
+                    "comment": "#[export(\"sym\")] 导出注解（18.与C互操作 §7）",
+                    "match": "(#\\[)\\s*(export)\\b[^\\]]*(\\])",
+                    "captures": {
+                        "1": { "name": "punctuation.definition.annotation.tinyphp" },
+                        "2": { "name": "keyword.other.export.tinyphp" },
+                        "3": { "name": "punctuation.definition.annotation.tinyphp" }
+                    }
+                }
+            ]
+        },
         "comments": {
             "patterns": [
                 {
@@ -109,10 +131,11 @@
             "patterns": [
                 {
                     "name": "meta.interpolation.braced.tinyphp",
-                    "begin": "\\{",
+                    "begin": "\\{(?=\\$)",
                     "end": "\\}",
-                    "beginCaptures": { "0": { "name": "punctuation.definition.interpolation.begin.tinyphp" } },
-                    "endCaptures": { "0": { "name": "punctuation.definition.interpolation.end.tinyphp" } },
+                    "comment": "插值永远是 {$表达式}：{ 后必须紧跟 $，JSON 等含裸 { 的字符串不受影响（06.字符串 §插值）",
+                    "beginCaptures": { "0": { "name": "keyword.operator.interpolation.tinyphp" } },
+                    "endCaptures": { "0": { "name": "keyword.operator.interpolation.tinyphp" } },
                     "patterns": [
                         { "include": "#variables" },
                         { "include": "#operators" },
@@ -239,8 +262,8 @@
                     }
                 },
                 {
-                    "comment": "函数参数：type $name / type &$name / ...type $name（04.函数 §参数）",
-                    "match": "(\\(|,)\\s*(\\.\\.\\.)?\\s*(\\??[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*)\\s*(&)?\\s*(\\$[A-Za-z_][A-Za-z0-9_]*)",
+                    "comment": "函数参数：type $name / type &$name / ...type $name / &T $p 指针 / cfun(...): R $cb（04.函数 §参数、18.与C互操作）",
+                    "match": "(\\(|,)\\s*(\\.\\.\\.)?\\s*((?:\\??&)?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*|\\??cfun\\s*\\([^)]*\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_\\\\]*)\\s*(&)?\\s*(\\$[A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
                         "1": { "name": "punctuation.separator.parameter.tinyphp" },
                         "2": { "name": "keyword.operator.variadic.tinyphp" },
@@ -260,8 +283,8 @@
                     }
                 },
                 {
-                    "comment": "返回类型：: void / : ?T / : !T / : [!] （04.函数 §返回类型、14.可空类型、15.错误处理）",
-                    "match": "(:)\\s*(!|\\?)?\\s*(\\([^)]*\\)\\[\\]|[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*)(?=\\s*(?:\\{|;|=>|$))",
+                    "comment": "返回类型：: void / : ?T / : !T / : [!] / : &T / : cfun(...): R（04.函数、14.可空、15.错误处理、18.与C互操作）",
+                    "match": "(:)\\s*(!|\\?)?\\s*(\\([^)]*\\)\\[\\]|(?:&)?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*|\\??cfun\\s*\\([^)]*\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_\\\\]*)(?=\\s*(?:\\{|;|=>|$))",
                     "captures": {
                         "1": { "name": "punctuation.separator.type.tinyphp" },
                         "2": { "name": "keyword.operator.type-result.tinyphp" },
@@ -277,8 +300,8 @@
                     }
                 },
                 {
-                    "comment": "类成员：[可见性] [type] [const] NAME|$name（12.类 §属性、常量声明）",
-                    "match": "^\\s*(public|protected|private)?\\s*(\\??(?:bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|[A-Z_][A-Za-z0-9_\\\\]*)(?:\\[\\])*)\\s+(const\\s+)?([A-Z][A-Za-z0-9_]*|\\$[A-Za-z_][A-Za-z0-9_]*)",
+                    "comment": "类成员：[可见性] [type] [const] NAME|$name（12.类 §属性、常量声明）；voidptr/&T 见 18.与C互操作",
+                    "match": "^\\s*(public|protected|private)?\\s*(\\??(?:&)?(?:bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|voidptr|[A-Z_][A-Za-z0-9_\\\\]*)(?:\\[\\])*)\\s+(const\\s+)?([A-Z][A-Za-z0-9_]*|\\$[A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
                         "1": { "name": "storage.modifier.tinyphp" },
                         "2": { "name": "entity.name.type.class.php" },
@@ -314,8 +337,8 @@
         "variable-declarations": {
             "patterns": [
                 {
-                    "comment": "[var] $name[:Type] [= value]; — 变量声明（03.变量），类型使用冒号标记",
-                    "match": "(var)?\\s*(\\$[A-Za-z_][A-Za-z0-9_]*)\\s*(:)\\s*(\\??[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*|\\([^)]*\\)\\[\\])",
+                    "comment": "[var] $name[:Type] [= value]; — 变量声明（03.变量），类型使用冒号标记；支持 &T、cfun（18.与C互操作）",
+                    "match": "(var)?\\s*(\\$[A-Za-z_][A-Za-z0-9_]*)\\s*(:)\\s*((?:\\??&)?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*|\\([^)]*\\)\\[\\]|\\??cfun\\s*\\([^)]*\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_\\\\]*)",
                     "captures": {
                         "1": { "name": "storage.modifier.tinyphp" },
                         "2": { "name": "variable.other.php" },
@@ -359,9 +382,19 @@
                     "match": "\\bor\\b(?=\\s*\\{)"
                 },
                 {
+                    "comment": "instanceof 类型判定（13.接口 §instanceof 收窄），返回 bool",
+                    "name": "keyword.operator.instanceof.tinyphp",
+                    "match": "\\binstanceof\\b"
+                },
+                {
                     "comment": "声明与可见性（04.函数、12.类、10.命名空间）",
                     "name": "storage.modifier.tinyphp",
                     "match": "\\b(public|protected|private|static|const|var)\\b"
+                },
+                {
+                    "comment": "extern fn 声明 C 函数（18.与C互操作 §1）",
+                    "name": "storage.modifier.extern.tinyphp",
+                    "match": "\\bextern\\b"
                 },
                 {
                     "name": "storage.type.function.tinyphp",
@@ -382,9 +415,19 @@
         "types": {
             "patterns": [
                 {
-                    "comment": "基本类型（05.基本类型）：int=i32, float=f32",
+                    "comment": "C 函数指针 cfun(T, U): R（18.与C互操作 §3），放基本类型前避免 cfun 被普通标识符吞掉",
+                    "name": "keyword.other.type.cfun.tinyphp",
+                    "match": "\\b\\??cfun\\b\\s*\\([^)]*\\)\\s*(:)\\s*[A-Za-z_][A-Za-z0-9_\\\\]*"
+                },
+                {
+                    "comment": "指针类型 &T（18.与C互操作 §3）：&int / ?&Point，可空前缀 &",
+                    "name": "keyword.other.type.pointer.tinyphp",
+                    "match": "\\??&\\s*[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*"
+                },
+                {
+                    "comment": "基本类型（05.基本类型）：int=i32, float=f32；voidptr 为 C void*（18.与C互操作）",
                     "name": "keyword.other.type.tinyphp",
-                    "match": "\\b(bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|void)\\b"
+                    "match": "\\b(bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|void|voidptr)\\b"
                 }
             ]
         },
@@ -396,17 +439,17 @@
                     "match": "\\|>|##"
                 },
                 {
-                    "name": "keyword.operator.nullsafe.tinyphp",
-                    "match": "\\?->"
+                    "comment": "成员访问 ->member / ?->member / ::member：运算符 + 属性名分色（06.字符串 §插值内同样生效）",
+                    "match": "(\\?->|->|::)\\s*([A-Za-z_][A-Za-z0-9_]*)?",
+                    "captures": {
+                        "1": { "name": "keyword.operator.member.tinyphp" },
+                        "2": { "name": "variable.other.property.tinyphp" }
+                    }
                 },
                 {
-                    "name": "keyword.operator.member.tinyphp",
-                    "match": "->|::"
-                },
-                {
-                    "comment": "in / !in 成员判断（09.控制流 §in）",
-                    "name": "keyword.operator.membership.tinyphp",
-                    "match": "\\b!in\\b|\\bin\\b"
+                    "comment": "in / !in 成员判断（09.控制流 §in）；归入 keyword.control 使主题按关键字色渲染（operator 家族部分主题无独立配色）；!in 不能加前导 \\b（! 是非单词字符，前导边界永不成立）",
+                    "name": "keyword.control.membership.tinyphp",
+                    "match": "!in\\b|\\bin\\b"
                 },
                 {
                     "comment": "可空 ?T 前缀，必须紧贴类型（14.可空类型）；放在三元 ? 之前",
@@ -436,9 +479,9 @@
                     "match": "\\.\\.\\."
                 },
                 {
-                    "comment": "强制类型转换 (Type)expr（05.基本类型 §强制类型转换）",
+                    "comment": "强制类型转换 (Type)expr（05.基本类型）；指针族强转 (&T)/(C_HANDLE)/(voidptr) 见 18.与C互操作 §指针强转",
                     "name": "keyword.operator.cast.tinyphp",
-                    "match": "\\((?:bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64)\\)"
+                    "match": "\\((?:&)?(?:bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|voidptr|C_[A-Za-z_][A-Za-z0-9_]*)\\)"
                 },
                 {
                     "name": "keyword.operator.arithmetic.tinyphp",

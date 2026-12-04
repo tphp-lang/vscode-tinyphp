@@ -10,13 +10,13 @@ const root = path.resolve(__dirname, '..');
 const grammar = JSON.parse(fs.readFileSync(path.join(root, 'syntaxes/tinyphp.tmLanguage.json'), 'utf8'));
 const parserSrc = fs.readFileSync(path.join(root, 'server/src/tinyphp-parser.ts'), 'utf8');
 const snippets = JSON.parse(fs.readFileSync(path.join(root, 'snippets/tinyphp.json'), 'utf8'));
-const specDir = path.resolve(root, '../TinyPHPGrammar');
+const specDir = path.resolve(root, '../TinyPHP/doc/grammar');
 
 let passed = 0;
 let failed = 0;
 const chapterNames = [
     '语法', 'hello-world', '变量', '函数', '基本类型', '字符串', '常量', '数组',
-    '控制流', '命名空间', '枚举', '类与对象', '接口', '可空类型', '错误处理', '运算符', '结构体'
+    '控制流', '命名空间', '枚举', '类与对象', '接口', '可空类型', '错误处理', '运算符', '结构体', '与C互操作'
 ];
 
 function assert(condition, name, detail) {
@@ -69,7 +69,7 @@ function notMatches(key, needle, text) {
 
 const forbidden = [
     /<\?(?:php\b|=)|<\?(?!php|=)|\?>/i,
-    /\b(?:while|do|foreach|switch|try|catch|finally|throw|yield|trait|echo|global|unset|die|exit|list|clone|instanceof|final|abstract|readonly|declare|eval|include|require)\b/,
+    /\b(?:while|do|foreach|switch|try|catch|finally|throw|yield|trait|echo|global|unset|die|exit|list|clone|final|abstract|readonly|declare|eval|(?<!#)include|require)\b/,
     /\?\?=?|===|!==|<=>|\*\*|\.=|\?:/,
     /(?<!\|)\|(?!\||>|=)|(?<!&)\^(?!=)|(?<!<)<<(?!<)|(?<!>)>>(?!>)/,
     /\$GLOBALS\b/,
@@ -79,18 +79,21 @@ const forbidden = [
     /\bfunction\s+(__construct|__destruct)\s*\([^)]*\)\s*:/,
     /\bstruct\s+[A-Za-z_]\w*\s+extends\b/,
     /\bconst\s+[A-Z]\w*\s*:\s*\?/,
-    /^\s*(?:const\s+)?[a-z]\w*\s*(?::[^=;]+)?=/,
+    /^\s*(?:const\s+)?[a-z]\w*\s*(?::[^=;]+)?=(?!>)/,
     /^\s*namespace\s+[\w\\]+\s*\{/,
     /\?[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/,
     /&\s*\.\.\.\s*\$|\.\.\.\s*[A-Za-z_][\w\\]*\s*&/,
     /\d\s*\.\.\.|\$\w+\s*\.\.\./,
-    /[(,=]\s*&\s*\$/,
     /&\s*\$[A-Za-z_]\w*\s*=(?!=)/,
     /\bas\s*&/,
     /\bor\s*\{[^{}]*\}\s*(?:->|::)/,
     /\$[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w\\]*(?:\[\])*\s*=\s*null\b/,
     /^\s*\$[A-Za-z_]\w*\s*=\s*null\s*;/,
-    /^\s*enum\s+[A-Za-z_]\w*[^{]*\b(?:extends|implements)\b/
+    /^\s*enum\s+[A-Za-z_]\w*[^{]*\b(?:extends|implements)\b/,
+    /\b(?:function|class|struct|interface|enum)\s+C_\w+|^\s*namespace\s+C_\w+/,
+    /^\s*#\s*(?!include\b|flag\b|pkgconfig\b|if\b|elseif\b|else\b)[A-Za-z_]\w*/,
+    /^\s*extern\s+fn\s+[A-Za-z_]\w*\s*\([^)]*(?:\bstring\b|\[\]|![A-Za-z_(]|[\w\]]\s*&\s*\$)/,
+    /&\s*[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/
 ];
 function rejectedBySpec(line) { return forbidden.some(r => r.test(line)); }
 // enum 体内禁属性/构造析构（11.枚举），仅在 enum 成员层生效，不进全局规则
@@ -127,9 +130,9 @@ assert(matches('type-declarations', '\\.\\.\\.', 'function f(...int $rest): void
 assert(matches('type-declarations', '(\\(|,)', 'function f(int &$x): void {'), '引用参数 type &$x 可匹配');
 assert(matches('keywords', '(function|fn)', 'fn(int $a): int => $a'), '箭头函数 fn 可匹配');
 const builtinBlock = parserSrc.match(/const functionDocs[^=]*=\s*\{([\s\S]*?)\n\};/);
-const builtins = builtinBlock ? [...builtinBlock[1].matchAll(/^\s*'([a-z]+)':\s*\{/gm)].map(m => m[1]) : [];
-assert(JSON.stringify(builtins) === JSON.stringify(['print', 'println', 'printf', 'error', 'strval', 'intval', 'floatval', 'boolval']),
-    '内置函数只有规范的 8 个', JSON.stringify(builtins));
+const builtins = builtinBlock ? [...builtinBlock[1].matchAll(/^\s*'([A-Za-z]+)':\s*\{/gm)].map(m => m[1]) : [];
+assert(JSON.stringify(builtins) === JSON.stringify(['print', 'println', 'printf', 'error', 'strval', 'intval', 'floatval', 'boolval', 'cStr', 'strFromC']),
+    '内置函数 = 04 章 8 个 + 18 章桥接 2 个', JSON.stringify(builtins));
 
 // 05 基本类型
 chapter(5);
@@ -144,7 +147,9 @@ assert(rejectedBySpec('function f(): ?void { }'), '?void 被拒绝');
 
 // 06 字符串
 chapter(6);
-assert(matches('interpolation', '\\$', '$name'), '双引号简单插值可匹配');
+assert(matches('interpolation', '\\$[A-Za-z_]', '$name'), '双引号简单插值可匹配');
+assert(matches('interpolation', '\\{(?=\\$)', '{$name}'), 'braced 插值 begin 要求 { 后紧跟 $');
+assert(!matches('interpolation', '\\{(?=\\$)', '{"id": 1}'), 'JSON 裸 { 不匹配插值 begin');
 assert(matchesAny('interpolation', '{$arr[0]}'), '花括号插值可匹配');
 const heredoc = patternFor('strings', '<<<');
 assert(heredoc && heredoc.end === '^(\\2)(?![A-Za-z0-9_])', 'heredoc 结束标识必须顶格');
@@ -176,6 +181,8 @@ assert(matches('keywords', 'if|else|match|for', 'else if (true) {'), 'else if �
 assert(matches('operators', '!in', '6 !in $arr'), '!in 可匹配');
 assert(matches('operators', '\\.\\.', 'for (0..4 as $i)'), '闭区间 .. 可匹配');
 assert(matches('operators', '=>', 'else => 0'), 'match 分支 => 可匹配');
+assert(!rejectedBySpec('        else => println("Unknown"),'), 'match 兜底分支 else => 被允许（09.控制流）');
+assert(rejectedBySpec('else = 1;'), 'else 赋值仍被常量规则拒绝');
 assert(rejectedBySpec('while (true) {}') && rejectedBySpec('foreach ($a as $v) {}'), '单一循环关键字 for');
 
 // 10 命名空间
@@ -207,6 +214,8 @@ chapter(13);
 assert(matches('type-declarations', 'class|struct|interface|enum', 'interface Shape {'), 'interface 声明可匹配');
 assert(matches('type-declarations', '(?=\\s*(?:\\{|;|=>|$))', 'public function area(): f64;'), '接口方法签名以分号结尾可匹配');
 assert(!rejectedBySpec('class Circle implements Shape { }'), 'implements 被允许');
+assert(!rejectedBySpec('if ($obj instanceof ImplA) { }'), 'instanceof 类型判定被允许（13.接口 §instanceof 收窄）');
+assert(matches('keywords', 'instanceof', '$obj instanceof Area'), 'instanceof 可匹配高亮');
 
 // 14 可空类型
 chapter(14);
@@ -245,8 +254,9 @@ assert(!rejectedBySpec('function f(int &$x): void { }'), '引用参数 type &$x 
 assert(rejectedBySpec('function bad(?int &$x): void { }'), '引用不能是可空类型');
 assert(rejectedBySpec('function bad2(int &$x = 0): void { }'), '引用不能带默认值');
 assert(rejectedBySpec('function bad3(int &...$xs): void { }'), '引用与可变参数不能组合');
-assert(rejectedBySpec('swap(&$x, $y);'), '调用处不写 &');
-assert(rejectedBySpec('$r = &$a;'), '不支持引用变量');
+// 18.与C互操作：表达式位取地址 &$x 合法（指针实参 / $p = &$x / &$arr[0]），不再禁止
+assert(!rejectedBySpec('swap(&$x, $y);'), '取地址实参 show(&$x) 合法（18.与C互操作）');
+assert(!rejectedBySpec('$p = &$x;'), '$p = &$x 取地址存局部变量合法');
 assert(rejectedBySpec('for ($arr as &$v) { }'), 'for 循环变量不能取引用');
 assert(!rejectedBySpec('swap($x, $y);'), '正常调用被允许');
 
@@ -257,6 +267,26 @@ assert(matches('type-declarations', '(?=\\{)', 'Point{x: 1.0}'), 'struct 字面�
 assert(rejectedBySpec('struct Rect extends Base { }'), 'struct extends 被拒绝');
 assert(!rejectedBySpec('struct Rect implements Shape { }'), 'struct implements 被允许');
 assert(!rejectedBySpec('$p:Point;'), 'struct 零值声明被允许');
+
+// 18 与C互操作
+chapter(18);
+assert(fs.existsSync(path.join(specDir, '18.与C互操作c-interop.md')), '规范文档 18 存在');
+assert(matches('types', 'voidptr', 'voidptr $p'), 'voidptr 类型可匹配');
+assert(matches('keywords', 'extern', 'extern fn C_sqrt(f64 $x): f64;'), 'extern 关键字可匹配');
+assert(matches('types', 'cfun', 'cfun(voidptr, voidptr): int'), 'cfun 函数指针类型可匹配');
+assert(matches('types', '\\??&\\s*[A-Za-z_]', '&int $p'), '&T 指针类型可匹配');
+assert(matches('variable-declarations', '\\??cfun', '$cb:?cfun(int): void;'), 'cfun 变量类型可匹配');
+assert(matches('preprocessor', '#(?:include|flag', '#include <stdio.h>'), '#include 指令可匹配');
+assert(matches('operators', '\\((?:&)?(?:bool|', '(&C_FILE)$v'), '指针强转可匹配');
+assert(parserSrc.includes("'cStr'") && parserSrc.includes("'strFromC'"), 'cStr/strFromC 进入词表');
+assert(parserSrc.includes("'#include'") && parserSrc.includes("'extern'"), 'C 互操作文档表已填充');
+assert(rejectedBySpec('extern fn C_bad(string $s): int;'), 'extern 签名禁止 string');
+assert(rejectedBySpec('function C_foo(): void { }'), 'C_ 是声明保留前缀');
+assert(!rejectedBySpec('extern fn C_sqrt(f64 $x): f64;'), 'extern C_ 前缀函数名合法');
+assert(rejectedBySpec('#lock x'), '未知预处理指令被拒绝');
+assert(!rejectedBySpec('#flag -lm'), '#flag 被允许');
+assert(!rejectedBySpec('#[export("tphp_demo")]'), '#[export] 注解被允许');
+assert(rejectedBySpec('function bad(&int &$x): void { }'), '指针不得作引用参数');
 
 console.log(`\n${'='.repeat(50)}`);
 console.log(`Chapters checked: ${chapterNames.length}`);

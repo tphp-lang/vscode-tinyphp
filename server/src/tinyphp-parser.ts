@@ -9,7 +9,7 @@ import {
 } from 'vscode-languageserver/node';
 
 // ============================================================================
-// TPHP 词表：严格按 TinyPHPGrammar 文档（01~17 章）定义
+// TPHP 词表：严格按 TinyPHPGrammar 文档（01~18 章）定义
 // 规范未定义的 PHP/C 扩展不进入高亮、补全与悬停数据源。
 // 导出函数签名保持不变，供 server.ts 复用。
 // ============================================================================
@@ -42,6 +42,7 @@ const keywordDocs: Record<string, KeywordDoc> = {
     'extends': { description: '单继承父类，必须位于 implements 之前。', category: 'OOP' },
     'implements': { description: '实现一个或多个接口。', category: 'OOP' },
     'new': { description: '创建类实例：new Point(1.0, 2.0)。', category: 'OOP' },
+    'instanceof': { description: '类型判定：$obj instanceof InterfaceName 返回 bool；判断通过后编译器自动收窄类型（13.接口）。', category: 'OOP' },
     '__construct': { description: '构造函数，不写返回类型；可省略。', category: 'OOP' },
     '__destruct': { description: '析构函数，不写返回类型；引用计数归零时调用。', category: 'OOP' },
 
@@ -73,6 +74,9 @@ const keywordDocs: Record<string, KeywordDoc> = {
     'f64': { description: '64 位浮点数，默认 0.0。', category: 'Type' },
     'float': { description: 'f32 的别名，默认 0.0。', category: 'Type' },
     'void': { description: '无返回值标记；不是值类型，不能作变量/参数/可空。', category: 'Type' },
+    'voidptr': { description: 'C void * 不透明句柄（18.与C互操作）：可赋值、判空、传 extern，不能解引用/算术；零值为 null。', category: 'Type' },
+    'cfun': { description: '单字 C 函数指针 cfun(T, U): R（18.与C互操作 §3），与双字 Callable fn(T): R 严格区分；实参只收具名函数。', category: 'Type' },
+    'extern': { description: 'extern fn C_sqrt(f64 $x): f64; — 声明 C 函数：无函数体、以分号结尾、只能出现在文件顶层，名字带 C_ 前缀。', category: 'Declaration' },
     'null': { description: '空值字面量，只能赋给可空类型 ?T。', category: 'Constant' },
     'true': { description: '布尔真。', category: 'Constant' },
     'false': { description: '布尔假。', category: 'Constant' },
@@ -87,7 +91,7 @@ interface FuncDoc {
     throwsException?: boolean;
 }
 
-// 内置函数只有 04.函数 §内置函数 列出的 8 个，其余能力走标准库/方法。
+// 内置函数：04.函数 §内置函数 的 8 个 + 18.与C互操作 §5 字符串桥接的 2 个。
 const functionDocs: Record<string, FuncDoc> = {
     'print': {
         description: '输出值，不换行。数组按 [...] 递归展开，对象打印类名。',
@@ -119,13 +123,51 @@ const functionDocs: Record<string, FuncDoc> = {
     'strval': { description: '等价于 (string)$v。', signature: 'strval(T $v): string', params: [{ name: '$v', description: '任意值' }], returnType: 'string' },
     'intval': { description: '等价于 (int)$v，超范围 panic。', signature: 'intval(T $v): int', params: [{ name: '$v', description: '任意值' }], returnType: 'int' },
     'floatval': { description: '等价于 (f64)$v。', signature: 'floatval(T $v): f64', params: [{ name: '$v', description: '任意值' }], returnType: 'f64' },
-    'boolval': { description: '等价于 (bool)$v；非 bool 转换判定规则尚未定稿。', signature: 'boolval(T $v): bool', params: [{ name: '$v', description: '任意值' }], returnType: 'bool' }
+    'boolval': { description: '等价于 (bool)$v；非 bool 转换判定规则尚未定稿。', signature: 'boolval(T $v): bool', params: [{ name: '$v', description: '任意值' }], returnType: 'bool' },
+    'cStr': {
+        description: '借用 TPHP 字符串的内部缓冲，得到可传给 C 的 voidptr（C 侧 char *）。借出缓冲对 C 侧只读；实参限字符串字面量或变量，表达式结果先赋变量再传入。',
+        signature: 'cStr(string $s): voidptr',
+        params: [{ name: '$s', description: 'TPHP 字符串（字面量或变量）' }],
+        returnType: 'voidptr'
+    },
+    'strFromC': {
+        description: '从 C 的 NUL 结尾 char *（voidptr）拷贝构造 TPHP 字符串，遇 \\0 截断；$p 为 null 时 panic。返回后与源指针生命周期无关。',
+        signature: 'strFromC(voidptr $p): string',
+        params: [{ name: '$p', description: 'C 字符串指针' }],
+        returnType: 'string'
+    }
 };
 
-// 规范未定义以下扩展；保留导出以便旧调用方仍能编译，但不再提供任何词条。
-const cInteropDocs: Record<string, string> = {};
-const cTypeDocs: Record<string, string> = {};
-const preprocessorDocs: Record<string, string> = {};
+// 18.与C互操作词条：extern / 预处理指令 / 指针体系（规范 18 章正式定义）。
+const cInteropDocs: Record<string, string> = {
+    'extern': 'extern fn C_name(类型 $p): R; — 声明 C 函数：无函数体、以 ; 结束、只能出现在文件顶层；C 符号 = 去掉 C_ 前缀的声明名；签名类型限白名单（数值/bool/指针/句柄/cfun/struct/void）。',
+    '#include': '#include <stdio.h> / #include "my_header.h" — 透传 C 头文件，原文进入生成 C 源码头部；只服务于 C 编译器与 extern 原型。',
+    '#flag': '#flag -lm / #flag windows -lws2_32 — 透传 C 编译/链接标志；带引号路径按声明文件目录解析为绝对路径，.c 文件作为附加编译源；首词为平台名时按目标平台生效。',
+    '#if': '#if windows { #include <windows.h> } — 编译期条件块；条件限平台（windows/linux/darwin）、架构（x86_64/i386/arm64）与 !/&&/|| 组合；块内仅允许预处理指令。',
+    '#elseif': '#elseif linux { ... } — 条件编译分支，可多条。',
+    '#else': '#else { ... } — 条件编译兜底分支，至多一个且在末尾。',
+    '#pkgconfig': '#pkgconfig libssl — 编译期执行 pkg-config --cflags --libs 并合并进编译标志；不支持反引号执行任意 shell。',
+    '#[export]': '#[export("符号名")] 标注顶层普通函数导出为动态库符号（-shared 构建时），符号名可省略缺省为函数名；导出签名受 extern 白名单约束。',
+    'voidptr': 'C void * 不透明句柄：可赋值/判空/传 extern，不能解引用、不能算术；char * 等未建模指针一律用它桥接。',
+    '&T': '指向 T 的指针（借用）：&$x 取地址、&$arr[i] 取元素地址；只允许局部变量与数组元素；不得存入属性/数组/闭包/返回值。',
+    'cfun': 'cfun(T, U): R 单字 C 函数指针（无 env）：实参只收具名函数；?cfun 可空；不参与指针强转。',
+    'cStr': 'cStr(string $s): voidptr — 借用字符串内部缓冲；借出缓冲对 C 侧只读。',
+    'strFromC': 'strFromC(voidptr $p): string — 从 C 字符串拷贝构造；null 时 panic。'
+};
+const cTypeDocs: Record<string, string> = {
+    'voidptr': 'C void *，不透明句柄；指针族（&T / voidptr / C_ 句柄）之间互赋免转换。',
+    '&T': 'C T *，指向白名单类型 T 的指针；借用语义，受生命周期约束。',
+    'cfun': 'C 函数指针类型 cfun(参数...): 返回，与 fn(T): R（双字 Callable）严格区分。',
+    'C_句柄': 'C_ 开头的类型名（如 C_FILE）引用 C 头结构体：不透明句柄，可传递/判空，不能解引用访问字段。'
+};
+const preprocessorDocs: Record<string, string> = {
+    '#include': '透传 C 头文件（系统头 <...> / 本地头 "..."），原文进入生成 C 源码头部。',
+    '#flag': '透传 C 编译/链接标志；支持平台限定（#flag windows -lws2_32）与引号路径（.c 收为附加编译源）。',
+    '#if': '编译期条件块，块内仅允许预处理指令；条件限平台/架构与 !/&&/|| 组合。',
+    '#elseif': '条件编译分支，可多条。',
+    '#else': '条件编译兜底分支，至多一个且在末尾。',
+    '#pkgconfig': '执行 pkg-config --cflags --libs <args...> 并合并进编译/链接标志。'
+};
 const constantDocs: Record<string, { value: string; description: string; category: string }> = {};
 const classMethodDocs: never[] = [];
 
@@ -267,16 +309,16 @@ export function getTypeDocumentation(name: string): string | null {
     return keywordDocs[name]?.description || null;
 }
 
-export function getCInteropDocumentation(_name: string): string | null {
-    return null;
+export function getCInteropDocumentation(name: string): string | null {
+    return cInteropDocs[name] || null;
 }
 
-export function getCTypeDocumentation(_name: string): string | null {
-    return null;
+export function getCTypeDocumentation(name: string): string | null {
+    return cTypeDocs[name] || null;
 }
 
-export function getPreprocessorDocumentation(_name: string): string | null {
-    return null;
+export function getPreprocessorDocumentation(name: string): string | null {
+    return preprocessorDocs[name] || null;
 }
 
 export function getConstantDocumentation(name: string): string | null {

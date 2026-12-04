@@ -47,11 +47,12 @@ assert(JSON.stringify(packageJson.contributes.configuration.properties['tinyphp.
 assert(!JSON.stringify(languageConfig.folding).includes('#'), '折叠标记不含 #region', JSON.stringify(languageConfig.folding));
 
 console.log('\n[2] 语法定义不含规范外结构');
-for (const key of ['php-tag', 'preprocessor', 'annotations', 'c-interop', 'cstruct-fields', 'generic-array-type']) {
+for (const key of ['php-tag', 'annotations', 'c-interop', 'cstruct-fields', 'generic-array-type']) {
     assert(!grammar.repository[key], `仓库中无 ${key} 模式`, '仍存在');
 }
+assert(grammar.repository.preprocessor, '预处理指令模式存在（18.与C互操作 §4）');
 notAnywhereInGrammar([
-    '<?php', '#include', '#flag', 'C->', 'phpc_', '__LINE__', 'DIRECTORY_SEPARATOR',
+    '<?php', '#pragma', '#import', 'C->', 'phpc_', '__LINE__', 'DIRECTORY_SEPARATOR',
     'PREG_', 'while', 'foreach', 'switch', 'trait', 'yield', 'try', 'catch',
     'mixed', 'callable', 'iterable', 'never', '\\?\\?', '===', '\\*\\*', '\\.='
 ], '全局');
