@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] - 规范对齐重构 + C 互操作支持
+## [0.2.0] - 2026-12-04
 
 ### Changed
 - 语法高亮、补全词表、片段、格式化与诊断全部改为以规范（`TinyPHP/doc/grammar`，01~18 章）为准；移除 PHP 标签、`C->`/`phpc_*` 旧互操作及 PHP 遗留控制流/运算符。

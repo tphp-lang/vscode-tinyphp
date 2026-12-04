@@ -1,6 +1,9 @@
 .vscode/**
 src/**
 server/src/**
+server/node_modules/**
+server/tsconfig.tsbuildinfo
+server/package-lock.json
 node_modules/**
 !node_modules/vscode-languageclient/**
 !node_modules/vscode-languageserver/**
@@ -10,6 +13,8 @@ node_modules/**
 !node_modules/vscode-jsonrpc/**
 out/**
 test/**
+.workbuddy/**
+examples/**
 tsconfig.json
 webpack.config.js
 .gitignore
