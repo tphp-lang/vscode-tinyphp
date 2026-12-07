@@ -1,16 +1,5 @@
 # Changelog
 
-## [0.2.2] - 2026-12-07
-
-### Added
-- 14 章弱引用 weak<T>：类型高亮（声明/属性/参数/返回），semantic weak→type、泛型参数→class；诊断 ?weak<T>/weak<T>[]/weak<内置类型>
-- 12-07 高亮修复：调用块内类名/new、instanceof 类名、::静态方法、常量色、in/!in、匿名函数 return、插值符
-
-## [0.2.1] - 2026-12-07
-
-### Fixed
-- vsix 打包瘦身（server/node_modules 排除）
-
 ## [0.2.1] - 2026-12-07
 
 ### Added
