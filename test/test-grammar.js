@@ -90,10 +90,13 @@ assert(retType && new RegExp(retType.match).test('): ?int {'), ': ?int 可匹配
 const constDecl = patternFor('constant-declarations', '[A-Z][A-Za-z0-9_]*');
 assert(constDecl && new RegExp(constDecl.match).test('const NAME:string = "x";'), '常量 [const] NAME[:Type] 可匹配');
 
-const member = patternFor('type-declarations', '(const\\s+)?');
-assert(member && new RegExp(member.match).test('    public string NAME = "x";'), '类成员可见性+类型写法可匹配');
-assert(member && !new RegExp(member.match).test('    return $x;'), 'return $x 不误判为类成员声明');
-assert(member && !new RegExp(member.match).test('    if ($x) {'), 'if 不误判为类成员类型');
+const memberConst = patternFor('type-declarations', '(const)');
+assert(memberConst && new RegExp(memberConst.match).test('    public string NAME = "x";'), '类常量 可见性+类型+const 可匹配');
+assert(memberConst && new RegExp(memberConst.match).test('    public LEGS = 4;'), '无类型类常量可匹配');
+assert(memberConst && !new RegExp(memberConst.match).test('    return $x;'), 'return $x 不误判为类常量');
+assert(memberConst && !new RegExp(memberConst.match).test('    if ($x) {'), 'if 不误判为类常量');
+const memberProp = patternFor('type-declarations', ')?(\\$[A-Za-z_]');
+assert(memberProp && new RegExp(memberProp.match).test('    public string $name = "x";'), '类属性可匹配');
 
 const heredoc = patternFor('strings', '<<<');
 assert(heredoc && new RegExp(heredoc.match).test('<<<EOF'), 'heredoc 可匹配');

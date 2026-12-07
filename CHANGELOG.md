@@ -1,6 +1,32 @@
 # Changelog
 
-## [Unreleased] - 规范对齐重构 + C 互操作支持
+## [0.2.2] - 2026-12-07
+
+### Added
+- 14 章弱引用 weak<T>：类型高亮（声明/属性/参数/返回），semantic weak→type、泛型参数→class；诊断 ?weak<T>/weak<T>[]/weak<内置类型>
+- 12-07 高亮修复：调用块内类名/new、instanceof 类名、::静态方法、常量色、in/!in、匿名函数 return、插值符
+
+## [0.2.1] - 2026-12-07
+
+### Fixed
+- vsix 打包瘦身（server/node_modules 排除）
+
+## [0.2.1] - 2026-12-07
+
+### Added
+- 14 章弱引用 weak<T>：类型高亮（声明/类属性/参数/返回类型），semantic weak→type、泛型参数类名→type；诊断 ?weak<T>、weak<T>[]、weak<内置类型>
+- 05 章数字分隔符与进制：1_000 / 0xFF_FF / 0b1010 / 1_000.5 / 3.141_59 全支持（_ 必须夹在两数字之间）；诊断 1_ 结尾与 1__0 连续
+- use 导入分色：前缀恒命名空间色，末段按函数/常量/类型分色；分组导入按 function/const 拆分
+- 18 章与C互操作：extern fn / voidptr / &T / cfun(...): R / 预处理指令 / #[export] 高亮与补全
+- semantic tokens provider（function/type/property/variable/constant）
+- 新增 test-tokenize.js：vscode-textmate 真实 tokenize 断言 scope 输出
+
+### Fixed
+- 高亮修复系列：插值符、in/!in、instanceof、match else=>、匿名函数体内 return、调用块内类名/new、类常量色、数字分隔符
+- instanceof 捕获类名；构造调用不误染函数色；::静态方法不再误染函数色
+- vsix 打包瘦身（server/node_modules 排除），7.32MB→1.94MB
+
+## [0.2.0] - 2026-12-04
 
 ### Changed
 - 语法高亮、补全词表、片段、格式化与诊断全部改为以规范（`TinyPHP/doc/grammar`，01~18 章）为准；移除 PHP 标签、`C->`/`phpc_*` 旧互操作及 PHP 遗留控制流/运算符。

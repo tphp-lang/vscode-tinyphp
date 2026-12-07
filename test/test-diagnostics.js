@@ -90,6 +90,13 @@ assert(typeErrors[3].re.test('function f(arg: ? int $x) { }'), '拒绝 "? int"')
 assert(!typeErrors[3].re.test('function f(): ?int { }'), '不误报 ?int');
 assert(!typeErrors[3].re.test('$s = $a ? $b : $c;'), '不误报三元运算符');
 
+console.log('\n[3.7] 数字分隔符（05.基本类型）');
+// _ 必须夹在两个数字之间：1_ 结尾 / 1__0 连续是编译错；1_000 合法
+assert(/\d(?:__+|_(?!\d))/.test('println(1_);'), '数字分隔符结尾下划线被识别');
+assert(/\d(?:__+|_(?!\d))/.test('println(1__0);'), '连续下划线被识别');
+assert(!/\d(?:__+|_(?!\d))/.test('println(1_000);'), '1_000 合法不误报');
+assert(!/\d(?:__+|_(?!\d))/.test('println(100_000);'), '100_000 合法不误报');
+
 console.log('\n[4] 参数类型必须写明；可变参数/引用参数不被误报');
 assert(untypedParam.test('$x'), '未标注类型的 $x 被识别');
 assert(!untypedParam.test('int $x'), 'int $x 不误报');
@@ -138,6 +145,13 @@ const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'src', 's
 assert(!serverSrc.includes('[(,=]'), 'server.ts 已删除"调用处不写 &"诊断（18 章取地址表达式合法）');
 
 console.log('\n[3.5] 字符串插值边界（06.字符串，与编译器 ParserExprTrait 对齐）');
+// weak<T> 弱引用规则（14.可空类型 §weak）
+assert(/\?\s*weak\s*</.test('?weak<Node> $w = null;'), '?weak<T> 可空弱引用被识别');
+assert(!/\?\s*weak\s*</.test('$w:weak<Node> = $a;'), '普通 weak<Node> 不误报');
+assert(/weak\s*<[^>]*>\s*\[\]/.test('$arr:weak<Node>[] = [];'), 'weak<T>[] 弱引用数组被识别');
+assert(!/weak\s*<[^>]*>\s*\[\]/.test('$w:weak<Node> = $a;'), '普通 weak<Node> 不误报数组');
+assert(/weak\s*<\s*(?:int|string|bool|f64|f32|i8|i16|i32|i64|u8|u16|u32|u64|float|voidptr|cfun)\s*>/.test('$w:weak<int> = null;'), 'weak<内置类型> 被识别');
+assert(!/weak\s*<\s*(?:int|string|bool|f64|f32|i8|i16|i32|i64|u8|u16|u32|u64|float|voidptr|cfun)\s*>/.test('$w:weak<Node> = $a;'), 'weak<Node> 具体类不误报');
 // 插值 { 后必须紧跟 $（编译器 if ($c === '{' && $raw[$i+1] === '$')），{foo()}/{CONST} 为字面量
 const bareThisRe = /"((?:[^"\\]|\\.)*)"/g;
 function hasBareThis(line) {

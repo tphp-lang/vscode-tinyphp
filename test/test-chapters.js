@@ -276,7 +276,9 @@ assert(matches('keywords', 'extern', 'extern fn C_sqrt(f64 $x): f64;'), 'extern 
 assert(matches('types', 'cfun', 'cfun(voidptr, voidptr): int'), 'cfun 函数指针类型可匹配');
 assert(matches('types', '\\??&\\s*[A-Za-z_]', '&int $p'), '&T 指针类型可匹配');
 assert(matches('variable-declarations', '\\??cfun', '$cb:?cfun(int): void;'), 'cfun 变量类型可匹配');
-assert(matches('preprocessor', '#(?:include|flag', '#include <stdio.h>'), '#include 指令可匹配');
+assert(matches('preprocessor', '#include', '#include <string.h>'), '#include 指令可匹配');
+assert(matches('preprocessor', '<[^>\\n]*>', '#include <string.h>'), '头文件路径整体一色');
+assert(matches('preprocessor', '#(?:flag|pkgconfig', '#flag -lm'), '#flag 指令可匹配');
 assert(matches('operators', '\\((?:&)?(?:bool|', '(&C_FILE)$v'), '指针强转可匹配');
 assert(parserSrc.includes("'cStr'") && parserSrc.includes("'strFromC'"), 'cStr/strFromC 进入词表');
 assert(parserSrc.includes("'#include'") && parserSrc.includes("'extern'"), 'C 互操作文档表已填充');

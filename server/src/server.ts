@@ -393,6 +393,34 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
             }
         }
 
+        // 14.可空类型 §weak<T> 弱引用规则
+        let weakNullable = code.match(/\?\s*weak\s*</);
+        if (weakNullable) {
+            let pos = line.indexOf(weakNullable[0]);
+            pushDiag(diagnostics, i, pos, weakNullable[0].length, DiagnosticSeverity.Error,
+                '?weak<T> 非法：弱观察者本身就是"死即 null"语义，不可再可空化（14.可空类型 §weak）。');
+        }
+        let weakArray = code.match(/weak\s*<[^>]*>\s*\[\]/);
+        if (weakArray) {
+            let pos = line.indexOf(weakArray[0]);
+            pushDiag(diagnostics, i, pos, weakArray[0].length, DiagnosticSeverity.Error,
+                'weak<T>[] 非法：弱观察者只能存于局部变量或类字段，不能作数组元素（14.可空类型 §weak）。');
+        }
+        let weakPrim = code.match(/weak\s*<\s*(?:int|string|bool|f64|f32|i8|i16|i32|i64|u8|u16|u32|u64|float|voidptr|cfun)\s*>/);
+        if (weakPrim) {
+            let pos = line.indexOf(weakPrim[0]);
+            pushDiag(diagnostics, i, pos, weakPrim[0].length, DiagnosticSeverity.Error,
+                'weak<T> 的 T 只能是具体类，不支持内置类型与 struct/接口/数组（14.可空类型 §weak）。');
+        }
+
+        // 05.基本类型 §数字分隔符：_ 必须夹在两个数字之间（1_ 结尾 / 1__0 连续为编译错）
+        let badSep = code.match(/\d(?:__+|_(?!\d))/);
+        if (badSep) {
+            let pos = line.indexOf(badSep[0]);
+            pushDiag(diagnostics, i, pos, badSep[0].length, DiagnosticSeverity.Error,
+                '数字分隔符 _ 必须夹在两个数字之间：1_（结尾）与 1__0（连续）是编译错误；_1 是标识符（05.基本类型）。');
+        }
+
         // 命名空间只用分号形式（10.命名空间）
         if (/^\s*namespace\s+[\w\\]+\s*\{/.test(code)) {
             let pos = line.indexOf('namespace');
@@ -1841,11 +1869,13 @@ connection.onDidChangeConfiguration(change => {
 // 纯 TextMate 的 entity.name.function 在多数主题无配色规则，函数名会回落成白色。
 // 仅接管 TextMate 有缺口的部分（function/type/property），variable 一并给出以统一。
 // ============================================================================
-const SEMANTIC_TOKEN_TYPES = ['function', 'type', 'property', 'variable'];
+const SEMANTIC_TOKEN_TYPES = ['function', 'type', 'property', 'variable', 'constant', 'class'];
 const SEMANTIC_FUNCTION = 0;
 const SEMANTIC_TYPE = 1;
 const SEMANTIC_PROPERTY = 2;
 const SEMANTIC_VARIABLE = 3;
+const SEMANTIC_CONSTANT = 4;
+const SEMANTIC_CLASS = 5;
 
 // 不作为函数调用的关键字（后面跟 ( 的控制结构）
 const CALL_EXCLUDE = new Set([
@@ -1897,12 +1927,30 @@ function scanSemanticLine(line: string, stateRef: { blockComment: boolean }): Se
     for (const m of line.matchAll(/\b(?:function|fn)\s+([A-Za-z_]\w*)/g)) {
         add(m.index! + m[0].length - m[1].length, m[1].length, SEMANTIC_FUNCTION);
     }
-    for (const m of line.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)) {
+    // 调用：排除 :: 前缀（静态方法 legs() 是成员访问）、new 前缀（构造调用是类名）与匿名函数关键字
+    for (const m of line.matchAll(/(?<!::)(?<!new\s)\b([A-Za-z_]\w*)\s*\(/g)) {
         if (!CALL_EXCLUDE.has(m[1])) add(m.index!, m[1].length, SEMANTIC_FUNCTION);
+    }
+    // new 类名 → type（不用 class token：部分主题对 semantic class 无配色映射，会白掉）
+    for (const m of line.matchAll(/\bnew\s+(\\?[A-Za-z_][\w\\]*)/g)) {
+        add(m.index! + m[0].length - m[1].length, m[1].length, SEMANTIC_TYPE);
+    }
+    // instanceof 类名 → type
+    for (const m of line.matchAll(/\binstanceof\s+(\\?[A-Za-z_][\w\\]*)/g)) {
+        add(m.index! + m[0].length - m[1].length, m[1].length, SEMANTIC_TYPE);
+    }
+    // 变量声明的类类型 $a:Animal → type（基本类型由上方 type 规则覆盖，同位同色无冲突）
+    for (const m of line.matchAll(/\$[A-Za-z_]\w*\s*:\s*(\\?[A-Z][\w\\]*)/g)) {
+        add(m.index! + m[0].length - m[1].length, m[1].length, SEMANTIC_TYPE);
     }
     // 类型：基本类型 / voidptr / cfun / C_ 句柄
     for (const m of line.matchAll(/\b(?:voidptr|bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|void|cfun)\b/g)) {
         add(m.index!, m[0].length, SEMANTIC_TYPE);
+    }
+    // weak<T> 弱引用（14.可空类型 §weak）：weak 为类型色，泛型参数类名单独 class 色
+    for (const m of line.matchAll(/\bweak\s*<\s*((?:\\)?[A-Za-z_][\w\\]*)\s*>/g)) {
+        add(m.index!, 4, SEMANTIC_TYPE);
+        add(m.index! + m[0].length - m[1].length, m[1].length, SEMANTIC_CLASS);
     }
     for (const m of line.matchAll(/\bC_[A-Z][A-Za-z0-9_]*\b/g)) {
         add(m.index!, m[0].length, SEMANTIC_TYPE);
@@ -1914,6 +1962,14 @@ function scanSemanticLine(line: string, stateRef: { blockComment: boolean }): Se
     // 变量
     for (const m of line.matchAll(/\$[A-Za-z_]\w*/g)) {
         add(m.index!, m[0].length, SEMANTIC_VARIABLE);
+    }
+    // 常量：全大写标识符赋值位（LEGS = 4）与 :: 访问位（static::LEGS）；排除 C_ 句柄
+    for (const m of line.matchAll(/(?<![\w$.])(?:const\s+)?([A-Z][A-Z0-9_]+)\s*=(?!=)/g)) {
+        const start = m.index! + m[0].length - m[1].length;
+        add(start, m[1].length, SEMANTIC_CONSTANT);
+    }
+    for (const m of line.matchAll(/::\s*([A-Z][A-Z0-9_]+)\b/g)) {
+        add(m.index! + m[0].length - m[1].length, m[1].length, SEMANTIC_CONSTANT);
     }
     return [...found.entries()].map(([startChar, v]) => ({ startChar, length: v.length, typeIdx: v.typeIdx }));
 }
@@ -1927,6 +1983,8 @@ connection.languages.semanticTokens.on((params: SemanticTokensParams): SemanticT
     let prevLine = 0;
     let prevChar = 0;
     for (let i = 0; i < lines.length; i++) {
+        // 预处理指令行不参与语义染色：#include <string.h> 的 string 不该被 TPHP 词表误染
+        if (/^\s*#/.test(lines[i])) continue;
         const spans = scanSemanticLine(lines[i], stateRef).sort((a, b) => a.startChar - b.startChar);
         for (const s of spans) {
             data.push(i - prevLine, s.startChar - (i === prevLine ? prevChar : 0), s.length, s.typeIdx, 0);
