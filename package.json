@@ -188,7 +188,7 @@
         "watch": "webpack --mode development --watch",
         "compile": "tsc -b && tsc -p server/tsconfig.json",
         "lint": "tslint -p tsconfig.json",
-        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js && node test/test-tokenize.js && node test/test-custom-docs.js && node test/test-hover-docs.js"
+        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js && node test/test-tokenize.js && node test/test-custom-docs.js && node test/test-hover-docs.js && node test/test-comment-diagnostics.js"
     },
     "devDependencies": {
         "@types/node": "^20.0.0",

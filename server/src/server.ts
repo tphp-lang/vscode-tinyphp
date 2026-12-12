@@ -197,10 +197,11 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
     let classBraceLevel = -1;
     let classKind = '';
     let braceDepth = 0;
+    const commentState = { inBlockComment: false };
 
     for (let i = 0; i < lines.length; i++) {
         let line = lines[i];
-        let code = stripCommentsAndStrings(line);
+        let code = stripCommentsAndStrings(line, commentState);
 
         // PHP 标签：规范明确不需要 <?php ?>，也没有游离代码
         for (let m of line.matchAll(/<\?(?:php\b|=)|<\?(?!php|=)|\?>/gi)) {
@@ -458,8 +459,9 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
         }
     }
 
-    // 花括号平衡：先剥离注释与字符串，避免字符串中的 {} 误报
-    let codeOnly = lines.map(stripCommentsAndStrings).join('\n');
+    // 花括号平衡：先剥离注释与字符串，避免字符串/跨行注释中的 {} 误报
+    const braceCommentState = { inBlockComment: false };
+    let codeOnly = lines.map(line => stripCommentsAndStrings(line, braceCommentState)).join('\n');
     let totalOpen = (codeOnly.match(/\{/g) || []).length;
     let totalClose = (codeOnly.match(/\}/g) || []).length;
     if (totalOpen !== totalClose) {
@@ -492,9 +494,10 @@ function checkUnusedSymbols(lines: string[], diagnostics: Diagnostic[]) {
     let constDefs: { name: string; line: number; col: number }[] = [];
     let classBraceLevel = -1;
     let braceDepth = 0;
+    const scanCommentState = { inBlockComment: false };
 
     for (let i = 0; i < lines.length; i++) {
-        let code = stripCommentsAndStrings(lines[i]);
+        let code = stripCommentsAndStrings(lines[i], scanCommentState);
         if (/^\s*(class|struct|interface|enum)\s+/.test(code) && classBraceLevel < 0) classBraceLevel = braceDepth;
 
         // 局部变量：只收集函数体内的赋值；类成员由 public/private/protected 起始，不算局部变量
@@ -569,7 +572,7 @@ function collectExceptionCallSites(_text: string, _lines: string[]): ExceptionCa
 }
 
 // 剥离注释和字符串（用于符号使用扫描）
-function stripCommentsAndStrings(line: string): string {
+function stripCommentsAndStrings(line: string, state?: { inBlockComment: boolean }): string {
     let result = '';
     let i = 0;
     let inString: '"' | "'" | null = null;
@@ -584,10 +587,22 @@ function stripCommentsAndStrings(line: string): string {
             i++;
             continue;
         }
+        // 跨行块注释：整行后续内容都不可见（含 /** ... */ docblock 内的 ** 等）
+        if (state && state.inBlockComment) {
+            let end = line.indexOf('*/', i);
+            if (end === -1) return result;
+            state.inBlockComment = false;
+            i = end + 2;
+            continue;
+        }
         if (ch === '/' && next === '/') break;
         if (ch === '/' && next === '*') {
             let end = line.indexOf('*/', i + 2);
-            i = end === -1 ? line.length : end + 2;
+            if (end === -1) {
+                if (state) { state.inBlockComment = true; return result; }
+                break;
+            }
+            i = end + 2;
             continue;
         }
         if (ch === '"' || ch === "'") { inString = ch; i++; continue; }
