@@ -38,6 +38,7 @@ import {
 } from 'vscode-languageserver-textdocument';
 
 import * as TinyPHP from './tinyphp-parser';
+import * as CustomDocs from './custom-docs';
 import { formatDocument, formatRange } from './tinyphp-formatter';
 
 // Create a connection for the server
@@ -119,6 +120,7 @@ connection.onInitialized(() => {
             undefined
         );
     }
+    rebuildCustomDocIndex().catch(() => {});
     if (hasWorkspaceFolderCapability) {
         connection.workspace.onDidChangeWorkspaceFolders(_event => {
             connection.console.log('Workspace folder change event received.');
@@ -130,14 +132,23 @@ connection.onInitialized(() => {
 
 documents.onDidChangeContent(change => {
     validateTextDocument(change.document);
+    // 当前文档的 docblock 改动实时反映到 hover 索引
+    if (change.document.languageId === 'tinyphp' || change.document.uri.endsWith('.tp')) {
+        CustomDocs.indexDocument(change.document.uri, change.document.getText());
+    }
 });
 
 documents.onDidOpen(change => {
     validateTextDocument(change.document);
+    if (change.document.languageId === 'tinyphp' || change.document.uri.endsWith('.tp')) {
+        CustomDocs.indexDocument(change.document.uri, change.document.getText());
+    }
 });
 
 documents.onDidSave(change => {
     validateTextDocument(change.document);
+    // 保存后工作目录里其他文件的注解可能变化，后台重建
+    rebuildCustomDocIndex().catch(() => {});
 });
 
 async function validateTextDocument(textDocument: TextDocument): Promise<void> {
@@ -735,6 +746,21 @@ connection.onHover(
                 contents: {
                     kind: MarkupKind.Markdown,
                     value: constDoc
+                }
+            };
+        }
+
+        // 工作目录 .tp 文件里的函数/类 docblock（内置词表查不到时兜底）
+        let customDoc = CustomDocs.getCustomDoc(word);
+        if (!customDoc && word.includes('\\')) {
+            // 带命名空间前缀（Os\eachChunk）时回退查短名
+            customDoc = CustomDocs.getCustomDoc(word.split('\\').pop()!);
+        }
+        if (customDoc) {
+            return {
+                contents: {
+                    kind: MarkupKind.Markdown,
+                    value: customDoc.markdown
                 }
             };
         }
@@ -1823,6 +1849,8 @@ interface TinyPHPSettings {
         exclude: string[];
         associations: string[];
     };
+    /** 编译器安装根目录（含 lib/ 标准库），用于自定义函数/类 docblock 悬停 */
+    compilerPath: string;
 }
 
 const defaultSettings: TinyPHPSettings = {
@@ -1838,7 +1866,8 @@ const defaultSettings: TinyPHPSettings = {
     files: {
         exclude: ['**/.git/**', '**/node_modules/**', '**/vendor/**'],
         associations: ['*.tp']
-    }
+    },
+    compilerPath: ''
 };
 
 let globalSettings: TinyPHPSettings = defaultSettings;
@@ -1854,6 +1883,43 @@ async function getDocumentSettings(resource: string): Promise<TinyPHPSettings> {
     return result || globalSettings;
 }
 
+// 重建自定义符号文档索引：工作区目录 + 编译器 lib/
+async function rebuildCustomDocIndex(): Promise<void> {
+    CustomDocs.clearCustomDocs();
+    // 当前已打开文档（内存中最新的内容优先）
+    for (const doc of documents.all()) {
+        if (doc.languageId === 'tinyphp' || doc.uri.endsWith('.tp')) {
+            CustomDocs.indexDocument(doc.uri, doc.getText());
+        }
+    }
+    // 工作区目录（客户端不支持 workspaceFolders 时跳过，不影响编译器 lib 索引）
+    if (hasWorkspaceFolderCapability) {
+        try {
+            let folders = await connection.workspace.getWorkspaceFolders();
+            for (const folder of (folders || [])) {
+                const dir = decodeURIComponent(folder.uri.replace(/^file:\/\//, '').replace(/^\/(\w:)/, '$1'));
+                CustomDocs.indexDirectory(dir);
+            }
+        } catch {
+            // 客户端未实现 workspace/workspaceFolders 请求时忽略
+        }
+    }
+    // 编译器目录（用户设置指向安装根，标准库在 lib/）
+    let compilerPath = '';
+    try {
+        const cfg = await connection.workspace.getConfiguration({ section: 'tinyphp' });
+        compilerPath = (cfg && cfg.compilerPath) || globalSettings.compilerPath || '';
+    } catch { compilerPath = globalSettings.compilerPath || ''; }
+    if (compilerPath) {
+        const fs = require('fs') as typeof import('fs');
+        const path = require('path') as typeof import('path');
+        let libDir = path.join(compilerPath, 'lib');
+        if (fs.existsSync(libDir)) CustomDocs.indexDirectory(libDir, '编译器标准库');
+        else if (fs.existsSync(compilerPath)) CustomDocs.indexDirectory(compilerPath, '编译器目录');
+    }
+    connection.console.log(`自定义文档索引: ${CustomDocs.customDocCount()} 条`);
+}
+
 // Listen for configuration changes
 connection.onDidChangeConfiguration(change => {
     if (hasConfigurationCapability) {
@@ -1863,6 +1929,7 @@ connection.onDidChangeConfiguration(change => {
             (change.settings.tinyphp || defaultSettings)
         );
     }
+    rebuildCustomDocIndex().catch(() => {});
 });
 
 // ============================================================================

@@ -97,6 +97,7 @@ npx vsce package
     "tinyphp.completion.enable": true,  // 启用自动补全
     "tinyphp.hover.enable": true,       // 启用悬停信息
     "tinyphp.signatureHelp.enable": true, // 启用签名帮助
+    "tinyphp.compilerPath": "",         // 编译器安装根目录（含 lib/），用于库函数/类的悬停注解
     "tinyphp.files.exclude": [          // 排除分析的文件
         "**/.git/**",
         "**/node_modules/**",
@@ -107,6 +108,8 @@ npx vsce package
     ]
 }
 ```
+
+悬停说明：除内置词表外，会自动索引**当前工作目录**与 `tinyphp.compilerPath/lib/` 下 `.tp` 文件里的 `/** ... */` 注解（如 `Os\File::eachChunk`）；配置变更后自动重建索引。
 
 ## 项目结构
 

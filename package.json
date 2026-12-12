@@ -143,6 +143,11 @@
                     "default": true,
                     "description": "Show grey deduced type hints for untyped global/namespace constants."
                 },
+                "tinyphp.compilerPath": {
+                    "type": "string",
+                    "default": "",
+                    "description": "TinyPHP compiler install root (containing lib/). Enables hover docblocks for library functions like Os\\File::eachChunk."
+                },
                 "tinyphp.files.exclude": {
                     "type": "array",
                     "items": {
@@ -183,7 +188,7 @@
         "watch": "webpack --mode development --watch",
         "compile": "tsc -b && tsc -p server/tsconfig.json",
         "lint": "tslint -p tsconfig.json",
-        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js && node test/test-tokenize.js"
+        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js && node test/test-tokenize.js && node test/test-custom-docs.js && node test/test-hover-docs.js"
     },
     "devDependencies": {
         "@types/node": "^20.0.0",
