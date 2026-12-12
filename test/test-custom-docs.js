@@ -36,9 +36,10 @@ ok(found.has('eachChunk'), '短名 eachChunk 被索引', [...found.keys()].join(
 ok(found.has('File::eachChunk'), '限定名 File::eachChunk 被索引', [...found.keys()].join(','));
 const doc = found.get('eachChunk');
 ok(doc && doc.markdown.includes('分块读取文件'), 'docblock 正文保留');
-ok(doc && doc.markdown.includes('**@param** `int` $chunkSize 每块字节数'), '@param 标签转 Markdown 列表且变量保留');
-ok(doc && doc.markdown.includes('**@return**'), '@return 标签转列表项');
-ok(doc && doc.markdown.includes('public function eachChunk('), '签名保留');
+ok(doc && doc.markdown.includes('### eachChunk('), '签名置顶（### 格式，与内置函数一致）');
+ok(doc && doc.markdown.includes('**参数:**'), '参数区块与内置函数格式一致');
+ok(doc && doc.markdown.includes('- `$chunkSize` — int 每块字节数'), '@param 转列表且变量高亮');
+ok(doc && doc.markdown.includes('**返回值:** `!void`'), '@return 转返回值区块');
 
 console.log('\n[2] 无 docblock 不索引');
 const noDoc = d.parseDocumentDocs('function bare(int $x): void { }', 'bare.tp');
@@ -51,7 +52,7 @@ if (fs.existsSync(libDir)) {
     const count = d.indexDirectory(libDir, '编译器标准库');
     ok(count > 0, '扫描到 lib 下的 .tp 文件', String(count));
     const each = d.getCustomDoc('eachChunk');
-    ok(!!each && each.markdown.includes('分块') && each.markdown.includes('@param'), 'lib 里 File::eachChunk 的注解可查',
+    ok(!!each && each.markdown.includes('分块') && each.markdown.includes('**参数:**'), 'lib 里 File::eachChunk 的注解可查',
         each ? each.markdown.slice(0, 80) : '未找到');
     const readDoc = d.getCustomDoc('readFile');
     ok(!!readDoc, 'lib 里其他函数注解也被索引', 'readFile 未找到');

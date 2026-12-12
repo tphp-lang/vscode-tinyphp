@@ -29,7 +29,7 @@ function simpleHash(s: string): string {
     return String(h);
 }
 
-/** 把 docblock 原始文本整理为 Markdown */
+/** 把 docblock 原始文本整理为 Markdown（与内置函数 hover 格式一致） */
 function formatDocblock(raw: string): string {
     const lines = raw
         .split(/\r?\n/)
@@ -39,30 +39,48 @@ function formatDocblock(raw: string): string {
     while (lines.length && !lines[0].trim()) lines.shift();
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
 
-    const out: string[] = [];
-    let inTags = false;
+    const desc: string[] = [];
+    const params: { name: string; description: string }[] = [];
+    let returnType = '';
+    let returnDesc = '';
+
     for (const line of lines) {
         const text = line.trim();
-        if (!text) {
-            // 空行：段落分隔，保留一个空行
-            if (out.length && out[out.length - 1] !== '') out.push('');
-            continue;
-        }
-        const tag = text.match(/^@(param|return|throws?|example|see)\b\s*(.*)$/);
-        if (tag) {
-            // @param/@return 等：Markdown 列表项，每个独占一行（避免软换行合并）
-            if (!inTags && out.length && out[out.length - 1] !== '') out.push('');
-            inTags = true;
-            const rest = tag[2];
-            // 类型与参数名用行内代码包裹：@param 后的第一段 = 类型，第二段 = $name
-            const styled = rest.replace(/^(\S+)(\s+)(\$\w+)/, '`$1` $3');
-            out.push(`- **@${tag[1]}** ${styled}`);
+        if (!text) continue;
+        const tag = text.match(/^@(param|return|throws?)\b\s*(.*)$/);
+        if (tag && tag[1] === 'param') {
+            // @param [type] $name 描述 —— 末个 $name 为参数名，其后为描述
+            // 类型可含空格/逗号/括号（如 fn(u8[], int): bool），故从右向左找 $name
+            const allVars = [...tag[2].matchAll(/\$\w+/g)];
+            if (allVars.length) {
+                const last = allVars[allVars.length - 1];
+                const before = tag[2].slice(0, last.index).trim();
+                const after = tag[2].slice(last.index! + last[0].length).trim();
+                params.push({ name: last[0], description: [before, after].filter(Boolean).join(' ') });
+            } else params.push({ name: '', description: tag[2] });
+        } else if (tag && /^return/.test(tag[1])) {
+            const m = tag[2].match(/^(\S+)\s*(.*)$/);
+            if (m) { returnType = m[1]; returnDesc = m[2]; }
+            else returnDesc = tag[2];
+        } else if (tag && /^throws/.test(tag[1])) {
+            desc.push(`**@throws** ${tag[2]}`);
         } else {
-            inTags = false;
-            out.push(text + '  '); // 正文行尾两空格 = Markdown 硬换行
+            desc.push(text);
         }
     }
-    return out.join('\n').trim();
+
+    // 签名由调用方拼在顶部（### 签名），这里只产出描述 + 参数 + 返回值
+    let md = desc.join('  \n'); // 正文硬换行
+    if (params.length) {
+        md += '\n\n**参数:**\n\n';
+        for (const p of params) {
+            md += p.name ? `- \`${p.name}\` — ${p.description}\n` : `- ${p.description}\n`;
+        }
+    }
+    if (returnType || returnDesc) {
+        md += `\n**返回值:** \`${returnType}\`${returnDesc ? ' — ' + returnDesc : ''}`;
+    }
+    return md.trim();
 }
 
 /**
@@ -86,8 +104,10 @@ export function parseDocumentDocs(text: string, file: string): Map<string, Custo
         const name = m[1];
         const raw = docLines.join('\n');
         const doc = formatDocblock(raw);
-        // 签名单独一行，代码围栏保留真实类型
-        const value = (doc ? doc + '\n\n' : '') + '```tp\n' + signature.trim() + '\n```\n\n_来源: ' + path.basename(file) + ':' + (lineIndex + 1) + '_';
+        // 与内置函数 hover 同格式：### 签名 → 描述 → **参数:** 列表 → **返回值:**
+        // 签名去掉可见性/function 前缀，与内置词表的 "name(...): Type" 一致
+        const sigDisplay = signature.trim().replace(/^(?:(?:public|protected|private|static|extern)\s+)*function\s+/, '').replace(/\s*\{\s*$/, '');
+        const value = `### ${sigDisplay}\n\n` + (doc ? doc + '\n\n' : '') + `_来源: ${path.basename(file)}:${lineIndex + 1}_`;
         const entry: CustomDoc = { markdown: value, file };
         // 短名优先存（若已有同名则保留先到者，避免后扫文件覆盖），限定名总是保存
         if (!found.has(name)) found.set(name, entry);
