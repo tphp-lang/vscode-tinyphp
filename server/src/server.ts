@@ -210,7 +210,8 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
         }
 
         // 函数参数类型必填（04.函数 §参数）：可变参数 ...type $rest 与引用 type &$a 同理
-        let sig = code.match(/\b(?:function\s+\w*|fn)\s*\(([^)]*)\)/);
+        // (?<!\$) 排除 $fn(...) 回调调用——否则 $fn($buf, $n) 的实参会被误判为函数参数
+        let sig = code.match(/(?:\bfunction\s+\w*|(?<!\$)\bfn)\s*\(([^)]*)\)/);
         if (sig) {
             let paramsStr = sig[1];
             for (let m of paramsStr.matchAll(/(?:^|,)\s*(\.\.\.)?\s*&?\s*(\$[A-Za-z_]\w*)/g)) {

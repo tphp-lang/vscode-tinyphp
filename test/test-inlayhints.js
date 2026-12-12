@@ -156,6 +156,33 @@ async function main() {
         const vars = toks.filter(t => t.type === 'variable').map(t => lineOf(t.line).slice(t.start, t.start + t.length));
         assert(vars.includes('$x') && vars.includes('$fmt') && vars.includes('$a'),
             '变量得到 semantic variable token', JSON.stringify(vars.slice(0, 6)));
+
+        console.log('\n[5] fn 类型回调调用不误报参数类型（18.与C互操作 §3）');
+        const CB_URI = 'file:///fn-callback-test.tp';
+        const CB_LINES = [
+            'function eachChunk(string $path, int $chunkSize, fn([u8], int): bool $fn): !void {',
+            '    $buf:u8[];',
+            '    $n = C_fread(&$buf[0], 1, $chunkSize, $f);',
+            '    if (!$fn($buf, $n)) {',
+            '        break;',
+            '    }',
+            '}'
+        ];
+        let cbDiagsResolve;
+        const cbDiagsPromise = new Promise(resolve => { cbDiagsResolve = resolve; });
+        connection.onNotification('textDocument/publishDiagnostics', p => {
+            if (p.uri === CB_URI) cbDiagsResolve(p.diagnostics || []);
+        });
+        connection.sendNotification('textDocument/didOpen', {
+            textDocument: { uri: CB_URI, languageId: 'tinyphp', version: 1, text: CB_LINES.join('\n') }
+        });
+        const cbDiags = await Promise.race([
+            cbDiagsPromise,
+            new Promise(resolve => setTimeout(() => resolve(null), 3000))
+        ]);
+        const cbErrors = (cbDiags || []).filter(d => d.severity === 1);
+        assert(cbErrors.length === 0, 'fn 类型回调 $fn($buf, $n) 不产生"参数缺少类型"误报',
+            JSON.stringify((cbErrors || []).map(d => `line ${d.range.start.line + 1}: ${d.message}`)));
     } finally {
         clearTimeout(timer);
         connection.dispose();
