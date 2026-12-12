@@ -29,14 +29,40 @@ function simpleHash(s: string): string {
     return String(h);
 }
 
-/** 把 docblock 原始文本整理为 Markdown（去星号前缀，保留 @param/@return 等标签） */
+/** 把 docblock 原始文本整理为 Markdown */
 function formatDocblock(raw: string): string {
-    return raw
+    const lines = raw
         .split(/\r?\n/)
-        .map(line => line.replace(/^\s*\/\*\*\s?/, '').replace(/^\s*\*\/?\s?/, '').trimEnd())
-        .join('\n')
-        .replace(/^\s*\n/, '')
-        .replace(/\s*\n\s*$/, '');
+        .map(line => line.replace(/^\s*\/\*\*\s?/, '').replace(/^\s*\*\/?\s?/, '').trimEnd());
+
+    // 去掉首尾空行
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+
+    const out: string[] = [];
+    let inTags = false;
+    for (const line of lines) {
+        const text = line.trim();
+        if (!text) {
+            // 空行：段落分隔，保留一个空行
+            if (out.length && out[out.length - 1] !== '') out.push('');
+            continue;
+        }
+        const tag = text.match(/^@(param|return|throws?|example|see)\b\s*(.*)$/);
+        if (tag) {
+            // @param/@return 等：Markdown 列表项，每个独占一行（避免软换行合并）
+            if (!inTags && out.length && out[out.length - 1] !== '') out.push('');
+            inTags = true;
+            const rest = tag[2];
+            // 类型与参数名用行内代码包裹：@param 后的第一段 = 类型，第二段 = $name
+            const styled = rest.replace(/^(\S+)(\s+)(\$\w+)/, '`$1` $3');
+            out.push(`- **@${tag[1]}** ${styled}`);
+        } else {
+            inTags = false;
+            out.push(text + '  '); // 正文行尾两空格 = Markdown 硬换行
+        }
+    }
+    return out.join('\n').trim();
 }
 
 /**

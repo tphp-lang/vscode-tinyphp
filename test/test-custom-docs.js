@@ -36,7 +36,8 @@ ok(found.has('eachChunk'), '短名 eachChunk 被索引', [...found.keys()].join(
 ok(found.has('File::eachChunk'), '限定名 File::eachChunk 被索引', [...found.keys()].join(','));
 const doc = found.get('eachChunk');
 ok(doc && doc.markdown.includes('分块读取文件'), 'docblock 正文保留');
-ok(doc && doc.markdown.includes('@param int $chunkSize 每块字节数'), '@param 标签与变量保留');
+ok(doc && doc.markdown.includes('**@param** `int` $chunkSize 每块字节数'), '@param 标签转 Markdown 列表且变量保留');
+ok(doc && doc.markdown.includes('**@return**'), '@return 标签转列表项');
 ok(doc && doc.markdown.includes('public function eachChunk('), '签名保留');
 
 console.log('\n[2] 无 docblock 不索引');
