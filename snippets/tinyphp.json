@@ -6,13 +6,13 @@
     },
     "Typed function": {
         "prefix": "function",
-        "body": ["function ${1:name}(${2:int} \\$${3:value}): ${4:void} {", "\t${0}", "}"],
-        "description": "参数类型必填，返回类型可省略（04.函数）"
+        "body": ["function ${1:name}(\\$${2:value}: ${3:int}): ${4:void} {", "\t${0}", "}"],
+        "description": "name-first 参数 $name: type 类型必填，返回类型可省略（04.函数）"
     },
     "Arrow function": {
         "prefix": "fn",
-        "body": "fn(${1:int} \\$${2:x}): ${3:int} => ${0:$2}",
-        "description": "箭头函数：fn(int $x): int => expr（04.函数）"
+        "body": "fn(\\$${1:x}: ${2:int}): ${3:int} => ${0:$1}",
+        "description": "箭头函数：fn($x: int): int => expr（04.函数）"
     },
     "Class": {
         "prefix": "class",
@@ -21,13 +21,13 @@
     },
     "Class with constructor": {
         "prefix": "classc",
-        "body": ["class ${1:ClassName} {", "\tpublic function __construct(${2:int} \\$${3:value}) {", "\t\t${0}", "\t}", "}"],
-        "description": "构造函数不写返回类型（12.类与对象）"
+        "body": ["class ${1:ClassName} {", "\tpublic function __construct(\\$${2:value}: ${3:int}) {", "\t\t${0}", "\t}", "}"],
+        "description": "构造函数不写返回类型，参数 $name: type（12.类与对象）"
     },
     "Struct": {
         "prefix": "struct",
-        "body": ["struct ${1:Point} {", "\tpublic ${2:f64} \\$${3:x};", "\t${0}", "}"],
-        "description": "值语义类型；字段必须有类型（17.结构体）"
+        "body": ["struct ${1:Point} {", "\tpublic \\$${2:x}: ${3:f64};", "\t${0}", "}"],
+        "description": "值语义类型；成员属性写作 $name: type（17.结构体）"
     },
     "Interface": {
         "prefix": "interface",
@@ -47,7 +47,7 @@
     "Constant": {
         "prefix": "cdecl",
         "body": "const ${1:NAME}:${2:int} = ${0:0};",
-        "description": "[const] NAME[:Type] = value；常量名首字母大写（07.常量）"
+        "description": "[const] 名字[:Type] = value；建议全大写，不作大小写硬限制（07.常量）"
     },
     "If": {
         "prefix": "if",
@@ -84,10 +84,15 @@
         "body": "${1:expr} or {\n\t${0:fallback}\n}",
         "description": "?T / !T 的错误兜底块（15.错误处理）"
     },
-    "Error panic": {
+    "Error raise": {
         "prefix": "error",
         "body": "error(\"${0:message}\");",
-        "description": "error(msg) 立即 panic（15.错误处理）"
+        "description": "error(msg)：软 raise 错误，可由调用方 or {} 捕获（15.错误处理）"
+    },
+    "Panic": {
+        "prefix": "panic",
+        "body": "panic(\"${0:message}\");",
+        "description": "panic(msg)：不可恢复的立即终止，用于断言/不变量破坏（04.函数）"
     },
     "Pipe operator": {
         "prefix": "pipe",

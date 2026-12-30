@@ -22,11 +22,11 @@ interface KeywordDoc {
 const keywordDocs: Record<string, KeywordDoc> = {
     // 声明（01/04/07/10/12/13/17）
     'function': { description: '函数声明。参数类型必填，返回类型可省略（省略等价于 : void）。', category: 'Declaration' },
-    'fn': { description: '箭头函数：fn(int $a): int => $a + $b；块体最后一行表达式可隐式返回。', category: 'Declaration' },
+    'fn': { description: '箭头函数：fn($a: int): int => $a + $b；块体最后一行表达式可隐式返回。', category: 'Declaration' },
     'var': { description: '变量声明前缀，可省略：[var] $name[:Type] [= value];', category: 'Declaration' },
-    'const': { description: '普通常量声明前缀，可省略：[const] NAME[:Type] [= value];', category: 'Declaration' },
+    'const': { description: '常量声明前缀，可省略（局部与成员一致）：[const] 名字[:Type] [= value];', category: 'Declaration' },
     'class': { description: '引用语义类型声明：class Name [extends Base] [implements I1, I2] { }', category: 'Declaration' },
-    'struct': { description: '值语义类型声明：struct Point { public f64 $x; ... }', category: 'Declaration' },
+    'struct': { description: '值语义类型声明：struct Point { public $x: f64; ... }', category: 'Declaration' },
     'interface': { description: '纯契约类型声明，方法只有签名、以分号结尾。', category: 'Declaration' },
     'enum': { description: '枚举声明：enum Color: string { case Red = "red"; }', category: 'Declaration' },
     'case': { description: '枚举成员声明：case Red;', category: 'Declaration' },
@@ -56,7 +56,6 @@ const keywordDocs: Record<string, KeywordDoc> = {
     'goto': { description: '跳转到同一函数内的标签：goto loop; / loop:', category: 'Control Flow' },
     'return': { description: '返回值并退出函数；void 函数只能裸 return;', category: 'Control Flow' },
     'or': { description: '错误兜底：expr or { fallback }；不是逻辑或。', category: 'Error Handling' },
-    'error': { description: 'error(string $msg): void — 立即 panic 终止程序，永不正常返回。', category: 'Built-in' },
 
     // 基本类型（05）
     'bool': { description: '布尔类型，默认 false。', category: 'Type' },
@@ -76,11 +75,18 @@ const keywordDocs: Record<string, KeywordDoc> = {
     'void': { description: '无返回值标记；不是值类型，不能作变量/参数/可空。', category: 'Type' },
     'voidptr': { description: 'C void * 不透明句柄（18.与C互操作）：可赋值、判空、传 extern，不能解引用/算术；零值为 null。', category: 'Type' },
     'cfun': { description: '单字 C 函数指针 cfun(T, U): R（18.与C互操作 §3），与双字 Callable fn(T): R 严格区分；实参只收具名函数。', category: 'Type' },
-    'extern': { description: 'extern fn C_sqrt(f64 $x): f64; — 声明 C 函数：无函数体、以分号结尾、只能出现在文件顶层，名字带 C_ 前缀。', category: 'Declaration' },
+    'extern': { description: 'extern fn C_sqrt($x: f64): f64; — 声明 C 函数：无函数体、以分号结尾、只能出现在文件顶层，名字带 C_ 前缀。', category: 'Declaration' },
     'null': { description: '空值字面量，只能赋给可空类型 ?T。', category: 'Constant' },
     'true': { description: '布尔真。', category: 'Constant' },
     'false': { description: '布尔假。', category: 'Constant' },
-    'TPHP_VERSION': { description: '预定义常量：TPHP 版本号。', category: 'Constant' }
+    'TPHP_VERSION': { description: '预定义常量：TPHP 版本号。', category: 'Constant' },
+    'TPHP_ROOT': { description: '预定义常量：TPHP 安装根目录（运行期取环境变量 TPHP，未设置回退编译期安装根）。', category: 'Constant' },
+    'TPHP_LIB': { description: '预定义常量：TPHP 基础库路径（TPHP_ROOT + PATH_SEP + "lib"）。', category: 'Constant' },
+    'TPHP_USE': { description: '预定义常量：可执行文件所在目录（部署根视角）。', category: 'Constant' },
+    'TPHP_VENDOR': { description: '预定义常量：当前引用点所属包根目录（vendor/<name>；应用/标准库代码为应用根目录），运行期锚定。', category: 'Constant' },
+    'PATH_SEP': { description: '预定义常量：编译目标平台路径分隔符（POSIX 为 /，Windows 为 \\）。', category: 'Constant' },
+    'TPHP_OS': { description: '预定义常量：编译目标平台名（windows / linux / darwin / android / freestanding）。', category: 'Constant' },
+    'TPHP_ARCH': { description: '预定义常量：编译目标架构名（x86_64 / i386 / arm64 / arm）。', category: 'Constant' }
 };
 
 interface FuncDoc {
@@ -91,23 +97,23 @@ interface FuncDoc {
     throwsException?: boolean;
 }
 
-// 内置函数：04.函数 §内置函数 的 8 个 + 18.与C互操作 §5 字符串桥接的 2 个。
+// 内置函数：Builtins::FUNCTIONS 共 13 个（04.函数 + 18.与C互操作），不可重定义、无需导入。
 const functionDocs: Record<string, FuncDoc> = {
     'print': {
         description: '输出值，不换行。数组按 [...] 递归展开，对象打印类名。',
-        signature: 'print(T $v): void',
+        signature: 'print($v: T): void',
         params: [{ name: '$v', description: '任意可输出的值' }],
         returnType: 'void'
     },
     'println': {
         description: '输出值并换行。',
-        signature: 'println(T $v): void',
+        signature: 'println($v: T): void',
         params: [{ name: '$v', description: '任意可输出的值' }],
         returnType: 'void'
     },
     'printf': {
         description: '按格式串输出，转换符与参数类型在编译期检查。',
-        signature: 'printf(string $fmt, ...): void',
+        signature: 'printf($fmt: string, ...): void',
         params: [
             { name: '$fmt', description: '格式串，支持 %d/%s/%f/%e/%x/%X/%o/%c/%%' },
             { name: '...', description: '按占位符顺序展开的实参' }
@@ -115,32 +121,50 @@ const functionDocs: Record<string, FuncDoc> = {
         returnType: 'void'
     },
     'error': {
-        description: '输出 panic 信息并终止程序；永不正常返回，可作为 or 兜底块最后一项。',
-        signature: 'error(string $msg): void',
+        description: '软 raise 可恢复错误（写在 !T 失败通道上），由调用方 or { } 兜底；语句位未写 or 时沿调用链传播，未处理则到顶层 panic 终止。与 panic() 的区别：error 可恢复、panic 不可恢复。',
+        signature: 'error($msg: string): void',
         params: [{ name: '$msg', description: '错误信息' }],
         returnType: 'void'
     },
-    'strval': { description: '等价于 (string)$v。', signature: 'strval(T $v): string', params: [{ name: '$v', description: '任意值' }], returnType: 'string' },
-    'intval': { description: '等价于 (int)$v，超范围 panic。', signature: 'intval(T $v): int', params: [{ name: '$v', description: '任意值' }], returnType: 'int' },
-    'floatval': { description: '等价于 (f64)$v。', signature: 'floatval(T $v): f64', params: [{ name: '$v', description: '任意值' }], returnType: 'f64' },
-    'boolval': { description: '等价于 (bool)$v；非 bool 转换判定规则尚未定稿。', signature: 'boolval(T $v): bool', params: [{ name: '$v', description: '任意值' }], returnType: 'bool' },
+    'panic': {
+        description: '立即终止程序（不可捕获、不可 or 恢复），用于不变量破坏 / 断言失败等程序员错误；函数返回值位置为永不返回类型。可恢复失败请用 error()。',
+        signature: 'panic($msg: string): void',
+        params: [{ name: '$msg', description: '断言或错误信息' }],
+        returnType: 'void'
+    },
+    'strval': { description: '等价于 (string)$v。', signature: 'strval($v: T): string', params: [{ name: '$v', description: '任意值' }], returnType: 'string' },
+    'intval': { description: '等价于 (int)$v，超范围 panic。', signature: 'intval($v: T): int', params: [{ name: '$v', description: '任意值' }], returnType: 'int' },
+    'floatval': { description: '等价于 (f64)$v。', signature: 'floatval($v: T): f64', params: [{ name: '$v', description: '任意值' }], returnType: 'f64' },
+    'boolval': { description: '等价于 (bool)$v。', signature: 'boolval($v: T): bool', params: [{ name: '$v', description: '任意值' }], returnType: 'bool' },
     'cStr': {
-        description: '借用 TPHP 字符串的内部缓冲，得到可传给 C 的 voidptr（C 侧 char *）。借出缓冲对 C 侧只读；实参限字符串字面量或变量，表达式结果先赋变量再传入。',
-        signature: 'cStr(string $s): voidptr',
-        params: [{ name: '$s', description: 'TPHP 字符串（字面量或变量）' }],
+        description: '借用 TPHP 字符串的内部缓冲，得到可传给 C 的 voidptr（C 侧 char *）。借出缓冲对 C 侧只读。',
+        signature: 'cStr($s: string): voidptr',
+        params: [{ name: '$s', description: 'TPHP 字符串' }],
         returnType: 'voidptr'
     },
     'strFromC': {
-        description: '从 C 的 NUL 结尾 char *（voidptr）拷贝构造 TPHP 字符串，遇 \\0 截断；$p 为 null 时 panic。返回后与源指针生命周期无关。',
-        signature: 'strFromC(voidptr $p): string',
+        description: '从 C 的 NUL 结尾 char *（voidptr）拷贝构造 TPHP 字符串，遇 \\0 截断；$p 为 null 时 panic。也可传显式长度做二进制安全桥接。',
+        signature: 'strFromC($p: voidptr): string',
         params: [{ name: '$p', description: 'C 字符串指针' }],
         returnType: 'string'
+    },
+    'cAlloc': {
+        description: 'C 侧内存分配（calloc 零初始化），计入 --mem-stats 泄漏统计；$bytes <= 0 时 panic。借用规则同指针，需用 cFree 归还。',
+        signature: 'cAlloc($bytes: int): voidptr',
+        params: [{ name: '$bytes', description: '分配字节数（> 0）' }],
+        returnType: 'voidptr'
+    },
+    'cFree': {
+        description: '归还 cAlloc 分配的 C 内存；传 null 为 no-op；非 cAlloc 产物或重复释放会运行时 panic。',
+        signature: 'cFree($p: voidptr): void',
+        params: [{ name: '$p', description: 'cAlloc 返回的指针' }],
+        returnType: 'void'
     }
 };
 
 // 18.与C互操作词条：extern / 预处理指令 / 指针体系（规范 18 章正式定义）。
 const cInteropDocs: Record<string, string> = {
-    'extern': 'extern fn C_name(类型 $p): R; — 声明 C 函数：无函数体、以 ; 结束、只能出现在文件顶层；C 符号 = 去掉 C_ 前缀的声明名；签名类型限白名单（数值/bool/指针/句柄/cfun/struct/void）。',
+    'extern': 'extern fn C_name($p: 类型): R; — 声明 C 函数：无函数体、以 ; 结束、只能出现在文件顶层；C 符号 = 去掉 C_ 前缀的声明名；签名类型限白名单（数值/bool/指针/句柄/cfun/struct/void）。',
     '#include': '#include <stdio.h> / #include "my_header.h" — 透传 C 头文件，原文进入生成 C 源码头部；只服务于 C 编译器与 extern 原型。',
     '#flag': '#flag -lm / #flag windows -lws2_32 — 透传 C 编译/链接标志；带引号路径按声明文件目录解析为绝对路径，.c 文件作为附加编译源；首词为平台名时按目标平台生效。',
     '#if': '#if windows { #include <windows.h> } — 编译期条件块；条件限平台（windows/linux/darwin）、架构（x86_64/i386/arm64）与 !/&&/|| 组合；块内仅允许预处理指令。',
@@ -244,11 +268,12 @@ function buildCompletionItems(): CompletionItem[] {
         });
     }
 
-    for (let name of ['null', 'true', 'false', 'TPHP_VERSION']) {
+    for (let [name, doc] of Object.entries(keywordDocs)) {
+        if (doc.category !== 'Constant') continue;
         items.push({
             label: name,
             kind: CompletionItemKind.Constant,
-            detail: keywordDocs[name].description,
+            detail: doc.description,
             data: 'constant'
         });
     }
@@ -261,10 +286,10 @@ function buildCompletionItems(): CompletionItem[] {
 function getSnippetCompletions(): CompletionItem[] {
     return [
         { label: 'main', detail: 'function main(): void', insertText: 'function ${1:main}(): void {\n\t${0}\n}' },
-        { label: 'function', detail: 'typed function', insertText: 'function ${1:name}(${2:int} \\$${3:value}): ${4:void} {\n\t${0}\n}' },
-        { label: 'fn', detail: 'arrow function', insertText: 'fn(${1:int} \\$${2:x}): ${3:int} => ${0:$2}' },
+        { label: 'function', detail: 'typed function', insertText: 'function ${1:name}(\\$${2:value}: ${3:int}): ${4:void} {\n\t${0}\n}' },
+        { label: 'fn', detail: 'arrow function', insertText: 'fn(\\$${1:x}: ${2:int}): ${3:int} => ${0:$1}' },
         { label: 'class', detail: 'class declaration', insertText: 'class ${1:ClassName} {\n\t${0}\n}' },
-        { label: 'struct', detail: 'struct declaration', insertText: 'struct ${1:Point} {\n\tpublic ${2:f64} \\$${3:x};\n\t${0}\n}' },
+        { label: 'struct', detail: 'struct declaration', insertText: 'struct ${1:Point} {\n\tpublic \\$${2:x}: ${3:f64};\n\t${0}\n}' },
         { label: 'interface', detail: 'interface declaration', insertText: 'interface ${1:InterfaceName} {\n\tpublic function ${2:method}(): ${3:void};\n\t${0}\n}' },
         { label: 'enum', detail: 'enum declaration', insertText: 'enum ${1:Color}: ${2|int,string|} {\n\tcase ${3:Red};\n\t${0}\n}' },
         { label: 'if', detail: 'if statement', insertText: 'if (${1:condition}) {\n\t${0}\n}' },
@@ -332,7 +357,9 @@ export function getClassMethodDocumentation(_className: string, _methodName: str
 }
 
 export function getAllConstants(): { name: string; value: string; description: string; category: string }[] {
-    return [{ name: 'TPHP_VERSION', value: 'compiler version', description: keywordDocs['TPHP_VERSION'].description, category: 'Constant' }];
+    return Object.entries(keywordDocs)
+        .filter(([, doc]) => doc.category === 'Constant' && doc !== keywordDocs['true'] && doc !== keywordDocs['false'] && doc !== keywordDocs['null'])
+        .map(([name, doc]) => ({ name, value: 'string', description: doc.description, category: 'Constant' }));
 }
 
 export function getFunctionReturnType(name: string): string | null {
@@ -360,4 +387,178 @@ export function getBuiltinExceptionFunctions(): Set<string> {
 
 export function getBuiltinExceptionMethods(): Map<string, Set<string>> {
     return new Map<string, Set<string>>();
+}
+
+// ============================================================================
+// 参数解析与检查（name-first 新语法为主，兼容期 type-first 给弃用警告）
+// 服务端诊断与 inlay hints 共用此单一事实来源；导出纯函数供测试直接调用。
+// ============================================================================
+
+export interface ParamItem {
+    name: string;           // 含 $ 前缀，如 $x
+    type?: string;          // 类型文本（不含前缀 & 引用标记；指针类型 &T 的 & 保留在 type 内）
+    default?: string;       // 默认值文本（有 = 时）
+    variadic: boolean;      // 是否可变参数 ...
+    byRef: boolean;         // 是否引用参数（& 紧贴 $name 前，而非类型里的 &T）
+    typeFirst: boolean;     // 是否旧式 type $name 写法
+    nameOffset: number;     // $name 在 paramsStr 内的下标
+}
+
+function splitTopLevelWithOffsets(s: string): { text: string; offset: number }[] {
+    const out: { text: string; offset: number }[] = [];
+    let depth = 0, start = 0, inStr: string | null = null, esc = false;
+    for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (esc) { esc = false; continue; }
+        if (ch === '\\') { esc = true; continue; }
+        if (inStr) { if (ch === inStr) inStr = null; continue; }
+        if (ch === '"' || ch === "'") { inStr = ch; continue; }
+        if (ch === '(' || ch === '[' || ch === '{') depth++;
+        else if (ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1);
+        else if (ch === ',' && depth === 0) {
+            out.push({ text: s.slice(start, i), offset: start });
+            start = i + 1;
+        }
+    }
+    out.push({ text: s.slice(start), offset: start });
+    return out;
+}
+
+function findTopLevelAssign(s: string): number {
+    let depth = 0, inStr: string | null = null, esc = false;
+    for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (esc) { esc = false; continue; }
+        if (ch === '\\') { esc = true; continue; }
+        if (inStr) { if (ch === inStr) inStr = null; continue; }
+        if (ch === '"' || ch === "'") { inStr = ch; continue; }
+        if (ch === '(' || ch === '[' || ch === '{') depth++;
+        else if (ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1);
+        else if (ch === '=' && depth === 0) {
+            const prev = s[i - 1], next = s[i + 1];
+            if (prev !== '=' && prev !== '!' && prev !== '<' && prev !== '>' && next !== '=' && next !== '>') return i;
+        }
+    }
+    return -1;
+}
+
+export function parseParamItems(paramsStr: string): ParamItem[] {
+    const result: ParamItem[] = [];
+    for (const seg of splitTopLevelWithOffsets(paramsStr)) {
+        let body = seg.text;
+        const leadTrim = body.length - body.trimStart().length;
+        const baseOffset = seg.offset + leadTrim;
+        body = body.trim();
+        if (!body) continue;
+
+        // 默认值（顶层 =）
+        let defVal: string | undefined;
+        const eq = findTopLevelAssign(body);
+        if (eq !== -1) {
+            defVal = body.slice(eq + 1).trim();
+            body = body.slice(0, eq).trim();
+        }
+
+        // 剥离属性提升/可见性前缀（public $x: int）
+        body = body.replace(/^(?:(?:public|protected|private|static)\s+)+/, '').trim();
+
+        // 新式 name-first：[...] [&] $name [: type]
+        const m = body.match(/^(\.\.\.)?\s*(&)?\s*(\$[A-Za-z_]\w*)\s*(?::\s*([\s\S]+))?$/);
+        if (m) {
+            const type = m[4] && m[4].trim() ? m[4].trim() : undefined;
+            result.push({
+                name: m[3],
+                type,
+                default: defVal,
+                variadic: !!m[1],
+                byRef: !!m[2],
+                typeFirst: false,
+                nameOffset: baseOffset + body.indexOf(m[3])
+            });
+            continue;
+        }
+
+        // 旧式 type-first：...int $x / int ...$x / int &$x / &int $p
+        const om = body.match(/^([\s\S]*?)\s*(&)?\s*(\$[A-Za-z_]\w*)$/);
+        if (om) {
+            let pre = om[1];
+            const variadic = pre.includes('...');
+            pre = pre.replace(/\.\.\./g, '').trim();
+            const byRef = !!om[2] || /&\s*$/.test(pre);
+            pre = pre.replace(/&\s*$/, '').trim();
+            result.push({
+                name: om[3],
+                type: pre || undefined,
+                default: defVal,
+                variadic,
+                byRef,
+                typeFirst: true,
+                nameOffset: baseOffset + body.length - om[3].length
+            });
+        }
+    }
+    return result;
+}
+
+export interface ParamIssue {
+    message: string;
+    severity: 'error' | 'warning';
+    nameOffset: number;
+    length: number;
+}
+
+export function checkParamSignatureIssues(paramsStr: string): ParamIssue[] {
+    const issues: ParamIssue[] = [];
+    const items = parseParamItems(paramsStr);
+    let warnedTypeFirst = false;
+    for (const it of items) {
+        const compactType = (it.type || '').replace(/\s+/g, '');
+        const push = (message: string, severity: 'error' | 'warning') =>
+            issues.push({ message, severity, nameOffset: it.nameOffset, length: it.name.length });
+
+        if (it.variadic && it.byRef) {
+            push('引用与可变参数不能组合（16.运算符 §引用不能做的事）。', 'error');
+        } else if (it.byRef && compactType.startsWith('?')) {
+            push('引用参数不能是可空类型（16.运算符 §引用不能做的事）。', 'error');
+        } else if (it.byRef && compactType.startsWith('&')) {
+            push('指针不得作引用参数：指针参数写作 $p: &T，引用参数写作 &$x: T（04.函数 / 18.与C互操作）。', 'error');
+        }
+        if (it.byRef && it.default !== undefined) {
+            push('引用参数不能带默认值（16.运算符 §引用不能做的事）。', 'error');
+        }
+        if (!it.type) {
+            push(`参数 ${it.name} 缺少类型。TinyPHP 要求参数类型必填，如 ${it.name}: int（04.函数）。`, 'error');
+        }
+        if (it.typeFirst && !warnedTypeFirst) {
+            warnedTypeFirst = true;
+            push(`旧式 type-first 参数写法（类型 $变量）已进入弃用兼容期，编译器会发弃用警告；建议改为 ${it.name}: 类型（04.函数）。`, 'warning');
+        }
+    }
+    return issues;
+}
+
+// 从一行代码中提取函数/闭包声明的参数列表内容（括号配对，支持类型内 fn(...)/cfun(...) 嵌套）
+export function findParamListRanges(line: string): { content: string; innerOffset: number }[] {
+    const out: { content: string; innerOffset: number }[] = [];
+    const re = /(?:\bfunction\s+[A-Za-z_]\w*|(?<!\$)\bfn)\s*\(/g;
+    for (const m of line.matchAll(re)) {
+        const openIdx = m.index! + m[0].lastIndexOf('(');
+        let depth = 0, inStr: string | null = null, esc = false;
+        for (let i = openIdx; i < line.length; i++) {
+            const ch = line[i];
+            if (esc) { esc = false; continue; }
+            if (ch === '\\') { esc = true; continue; }
+            if (inStr) { if (ch === inStr) inStr = null; continue; }
+            if (ch === '"' || ch === "'") { inStr = ch; continue; }
+            if (ch === '(') depth++;
+            else if (ch === ')') {
+                depth--;
+                if (depth === 0) {
+                    out.push({ content: line.slice(openIdx + 1, i), innerOffset: openIdx + 1 });
+                    break;
+                }
+            }
+        }
+    }
+    return out;
 }

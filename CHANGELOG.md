@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.3] - 2026-12-30
+
+### Changed
+- 适配 TinyPHP 0.3.4-dev name-first 声明语法（参数 `$name: type`、成员属性 `$name: type`、成员常量 `[可见性] [const] 名字[:Type]`）
+- 参数/成员片段、TextMate 参数与类型标注高亮、LSP 参数解析与 Inlay Hints 全面迁移 name-first
+- 代码片段与 LSP 内嵌片段统一支持新式写法，文本修改器规范 `$name: type` / `): type` 冒号空格
+
+### Added
+- 内置函数补齐至 13 个：新增 `panic`（含独立片段与悬停说明）、`cAlloc`、`cFree`
+- 预定义常量补齐至 8 个：`TPHP_VENDOR`、`TPHP_ROOT`、`TPHP_LIB`、`TPHP_USE`、`PATH_SEP`、`TPHP_OS`、`TPHP_ARCH`（连同 `TPHP_VERSION`），支持补全/悬停/类型推断与高亮
+- 参数解析与检查统一收敛为 `tinyphp-parser.ts` 导出纯函数 `parseParamItems` / `checkParamSignatureIssues` / `findParamListRanges`，支持 `fn(...)` / `cfun(...)` 嵌套括号参数类型与属性提升参数
+
+### Fixed
+- 移除已废止的旧诊断误报：常量名首字母必须大写（含类常量）、类内 `const` 必须后置（新规范放开为可选、与局部一致）
+- 旧式 `type $x` 参数按编译器兼容语义处理：不报缺少类型 Error，改为每参数列表至多一条弃用 Warning
+- 参数列表内引用可空、指针作引用、引用默认值、引用与可变组合在 name-first 写法下同样可准确诊断
+
 ## [0.2.2] - 2026-12-12
 
 ### Added

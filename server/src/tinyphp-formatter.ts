@@ -132,6 +132,7 @@ function applySpacing(code: string): string {
     // 控制关键字：单一循环关键字 for；match 与 if 一样加空格
     code = code.replace(/\b(if|for|match)\s*\(/g, '$1 (');
     code = code.replace(/\)\s*\{/g, ') {');
+    code = code.replace(/(:\s*[A-Za-z_?&(\[][^\s{}]*)\s*\{/g, '$1 {');
     code = code.replace(/\belse\s*\{/g, 'else {');
     code = code.replace(/\}\s*(else|for)\b/g, '} $1');
     code = code.replace(/\belse\s+if\b/g, 'else if');
@@ -156,7 +157,9 @@ function applySpacing(code: string): string {
     code = code.replace(/\s+(!in|in)\s+/g, ' $1 ');
     code = code.replace(/\s+or\s+\{/g, ' or {');
 
-    // 分隔符
+    // 分隔符与类型标注冒号（$name: type、): type）
+    code = code.replace(/(\$[A-Za-z_]\w*)\s*:\s*(?=[A-Za-z_?&(\[])/g, '$1: ');
+    code = code.replace(/(\))\s*:\s*(?=[A-Za-z_?&(\[])/g, '): ');
     code = code.replace(/,(\S)/g, ', $1');
     code = code.replace(/;\s+/g, '; ');
 

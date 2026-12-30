@@ -182,15 +182,12 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
         }
     ];
 
-    // 类型前缀边界：?T 必须紧贴 T；前缀不可组合；常量不可可空
+    // 类型前缀边界：?T 必须紧贴 T；前缀不可组合（参数列表内的引用/可变约束由 parseParamItems 统一检查）
     const typeErrors: { re: RegExp; message: string }[] = [
         { re: /[!?]\s*[?!](?=[A-Za-z_(])/g, message: '? 与 ! 不能组合成类型前缀（14.可空类型）。' },
         { re: /\?\s*void\b|\bvoid\s*\?/g, message: 'void 不是值类型，不能构成 ?void（05.基本类型）。' },
-        { re: /:\s*\?(?=\s*(?:;|\{|$))/g, message: '单独的 ? 不是合法类型，需写 ?T 或 !T（04.函数 §返回类型）。' },
+        { re: /:\s*\?(?=\s*(?:;|\{|\)|,|$))/g, message: '单独的 ? 不是合法类型，需写 ?T 或 !T（04.函数 §类型标注）。' },
         { re: /(?<=[:,(=])\s*\?\s+(?=[A-Za-z_(])/g, message: '? 必须紧贴类型名，不能写 "? int"（14.可空类型）。' },
-        { re: /\?[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/g, message: '引用参数不能是可空类型（16.运算符 §引用不能做的事）。' },
-        { re: /&\s*[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/g, message: '指针不得再作引用参数：&int &$x 编译错误（18.与C互操作 §取地址）。' },
-        { re: /&\s*\.\.\.\s*\$|\.\.\.\s*[A-Za-z_][\w\\]*\s*&/g, message: '引用与可变参数不能组合（16.运算符 §引用不能做的事）。' },
         { re: /\d\s*\.\.\.|\$\w+\s*\.\.\./g, message: '「...」不是区间运算符，闭区间写作 ..（16.运算符 §区间）。' }
     ];
 
@@ -221,56 +218,35 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
             }
         }
 
-        // 函数参数类型必填（04.函数 §参数）：可变参数 ...type $rest 与引用 type &$a 同理
-        // (?<!\$) 排除 $fn(...) 回调调用——否则 $fn($buf, $n) 的实参会被误判为函数参数
-        let sig = code.match(/(?:\bfunction\s+\w*|(?<!\$)\bfn)\s*\(([^)]*)\)/);
-        if (sig) {
-            let paramsStr = sig[1];
-            for (let m of paramsStr.matchAll(/(?:^|,)\s*(\.\.\.)?\s*&?\s*(\$[A-Za-z_]\w*)/g)) {
-                let name = m[2];
-                let pos = line.indexOf(name, line.indexOf('('));
-                if (pos !== -1) {
-                    pushDiag(diagnostics, i, pos, name.length, DiagnosticSeverity.Error,
-                        `参数 ${name} 缺少类型。TinyPHP 要求参数类型必填，如 int ${name}。`);
-                }
+        // 参数检查（04.函数 §参数 name-first）：类型必填、引用/可变约束统一由解析器检查；
+        // 兼容期 type-first 旧写法给弃用 Warning（与编译器行为一致）。支持参数类型内含 fn(...)/cfun(...) 嵌套括号。
+        for (const seg of TinyPHP.findParamListRanges(line)) {
+            for (const issue of TinyPHP.checkParamSignatureIssues(seg.content)) {
+                const col = seg.innerOffset + issue.nameOffset;
+                pushDiag(diagnostics, i, col, issue.length,
+                    issue.severity === 'error' ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+                    issue.message);
             }
         }
 
         // 构造/析构函数不写返回类型（12.类）
-        let ctorReturn = code.match(/\bfunction\s+(__construct|__destruct)\s*\([^)]*\)\s*:/);
+        let ctorReturn = line.match(/\bfunction\s+(__construct|__destruct)\s*\([^)]*\)\s*:/);
         if (ctorReturn) {
             let pos = line.indexOf(ctorReturn[1]);
             pushDiag(diagnostics, i, pos, ctorReturn[1].length, DiagnosticSeverity.Error,
                 '构造函数和析构函数不写返回类型（12.类）。');
         }
 
-        // 常量名首字母必须大写；常量不可可空（07.常量）。(?!>) 排除 match 模式箭头 else =>（09.控制流）
-        let constName = code.match(/^\s*(?:const\s+)?([a-z]\w*)\s*(?::[^=;]+)?=(?!>)/);
-        if (constName) {
-            let pos = line.indexOf(constName[1]);
-            pushDiag(diagnostics, i, pos, constName[1].length, DiagnosticSeverity.Error,
-                '常量名首字母必须大写；小写标识符按变量处理（07.常量）。');
-        }
-        if (/\bconst\s+[A-Z]\w*\s*:\s*\?/.test(code)) {
-            let pos = line.search(/\bconst\s+[A-Z]\w*\s*:\s*\?/);
-            pushDiag(diagnostics, i, pos, 1, DiagnosticSeverity.Error,
+        // 常量不可可空（07.常量：唯一硬命名限制；首字母大小写已放开为风格建议，不再报错）
+        let constNullable = code.match(/^\s*(?:(?:public|protected|private|static)\s+)*(?:const\s+)?[A-Za-z_]\w*\s*:\s*\?/);
+        if (constNullable) {
+            let pos = line.indexOf('?');
+            pushDiag(diagnostics, i, pos >= 0 ? pos : 0, 1, DiagnosticSeverity.Error,
                 '常量不允许可空类型（07.常量）。');
         }
-        // 类体内 const 必须后置： [可见性] [type] [const] NAME
-        if (classBraceLevel >= 0 && braceDepth === classBraceLevel + 1 && /^\s*const\s+[A-Z]/.test(code)) {
-            let pos = line.indexOf('const');
-            pushDiag(diagnostics, i, pos, 5, DiagnosticSeverity.Error,
-                '类常量写作 [可见性] [type] [const] NAME = 值;，const 不在最前（12.类）。');
-        }
 
-        // 类常量名首字母必须大写（12.类 / 07.常量）
+        // 类体内的 struct / enum 禁令（成员分派：$ 开头属性、非 $ 为常量；const 位置自由）
         if (classBraceLevel >= 0 && braceDepth === classBraceLevel + 1) {
-            let classConst = code.match(/^\s*(?:public|protected|private)\s+(?:[A-Za-z_]\w*\s+)?([a-z]\w*)\s*=/);
-            if (classConst) {
-                let pos = line.indexOf(classConst[1]);
-                pushDiag(diagnostics, i, pos, classConst[1].length, DiagnosticSeverity.Error,
-                    '类常量名首字母必须大写（12.类）。');
-            }
             if (classKind === 'struct' && /\bfunction\s+__destruct\b/.test(code)) {
                 let pos = line.indexOf('__destruct');
                 pushDiag(diagnostics, i, pos, 10, DiagnosticSeverity.Error,
@@ -310,13 +286,7 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
         // 调用处不写 & 的诊断已删除：18.与C互操作引入表达式位取地址 &$x（指针实参、$p = &$x 均合法），
         // 与声明位引用参数按位置消歧，LSP 无法可靠区分，交给编译器检查。
 
-        // 引用参数不能带默认值（16.运算符 §引用不能做的事；声明位规则不变）
-        let refDefault = code.match(/&\s*\$[A-Za-z_]\w*\s*=(?!=)/);
-        if (refDefault) {
-            let pos = line.indexOf(refDefault[0]);
-            pushDiag(diagnostics, i, pos, refDefault[0].length, DiagnosticSeverity.Error,
-                '引用参数不能带默认值（16.运算符 §引用不能做的事）。');
-        }
+        // 引用参数不能带默认值已由参数列表解析统一检查（避免对同一条参数重复报错）
 
         // for 循环变量不能取引用（16.运算符 §引用不能做的事）
         let asRef = code.match(/\bas\s*&/);
@@ -389,20 +359,26 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
         }
 
         // extern 签名类型白名单（18.与C互操作 §1）：禁 string/数组/!T/引用参数/默认参数/fn 类型
-        let externSig = code.match(/^\s*extern\s+fn\s+[A-Za-z_]\w*\s*\(([^)]*)\)\s*:\s*([^;]+);/);
-        if (externSig) {
-            const sigBody = externSig[1] + '):' + externSig[2];
-            let bad = '';
-            if (/\bstring\b/.test(sigBody)) bad = 'string（经 voidptr + cStr/strFromC 桥接）';
-            else if (/\[\]/.test(sigBody)) bad = '数组类型';
-            else if (/![A-Za-z_(]/.test(sigBody)) bad = '!T';
-            else if (/\bfn\b/.test(sigBody)) bad = 'fn 类型（C 回调用 cfun）';
-            else if (/[\w\]]\s*&\s*\$/.test(sigBody)) bad = '引用参数（指针用 &T）';
-            else if (/=\s*[^=]/.test(sigBody)) bad = '默认参数';
-            if (bad) {
-                let pos = line.indexOf('extern');
-                pushDiag(diagnostics, i, pos, 6, DiagnosticSeverity.Error,
-                    `extern 签名禁止 ${bad}；签名类型限 C 能理解的白名单（18.与C互操作 §1）。`);
+        // 新式参数 $p: &T 为指针类型（允许），引用参数只看 $ 前的 byRef；括号配对兼容 cfun(...) 内嵌逗号
+        if (/^\s*extern\s+fn\s+[A-Za-z_]\w*\s*\(/.test(line)) {
+            const extSeg = TinyPHP.findParamListRanges(line)[0];
+            if (extSeg) {
+                const items = TinyPHP.parseParamItems(extSeg.content);
+                const closeIdx = extSeg.innerOffset + extSeg.content.length; // 闭合 ')' 下标
+                const afterParen = line.slice(closeIdx + 1);
+                const retType = afterParen.match(/^\s*:\s*([^;]+)/)?.[1]?.trim() || '';
+                let bad = '';
+                if (items.some(it => it.type && /\bstring\b/.test(it.type)) || /\bstring\b/.test(retType)) bad = 'string（经 voidptr + cStr/strFromC 桥接）';
+                else if (items.some(it => it.type && /\[\]/.test(it.type)) || /\[\]/.test(retType)) bad = '数组类型';
+                else if (items.some(it => it.type && /![A-Za-z_(]/.test(it.type)) || /![A-Za-z_(]/.test(retType)) bad = '!T';
+                else if (items.some(it => it.type && /\bfn\b/.test(it.type)) || /\bfn\b/.test(retType)) bad = 'fn 类型（C 回调用 cfun）';
+                else if (items.some(it => it.byRef)) bad = '引用参数（指针参数写 $p: &T）';
+                else if (items.some(it => it.default !== undefined)) bad = '默认参数';
+                if (bad) {
+                    let pos = line.indexOf('extern');
+                    pushDiag(diagnostics, i, pos, 6, DiagnosticSeverity.Error,
+                        `extern 签名禁止 ${bad}；签名类型限 C 能理解的白名单（18.与C互操作 §1）。`);
+                }
             }
         }
 
@@ -1002,26 +978,23 @@ connection.languages.inlayHint.on(
                 continue;
             }
 
-            // 1. 函数参数无类型 → 在 $param 前显示灰色类型提示
+            // 1. 函数/闭包参数无类型 → 在 $param 后显示灰色 :类型 提示（name-first 位置）
             if (settings.inlayHints.showParameterTypes) {
-                let funcSig = line.match(/\bfunction\s+\w*\s*\(([^)]*)\)/);
-                if (funcSig) {
-                    let paramsStr = funcSig[1];
-                    // 解析每个参数
-                    let params = parseParams(paramsStr);
+                for (const seg of TinyPHP.findParamListRanges(line)) {
+                    let params = parseParams(seg.content);
                     for (let p of params) {
                         if (!p.type && p.name.startsWith('$')) {
                             // 参数类型在 TinyPHP 中必填；有默认值时只显示推导结果，不引入 mixed
-                            let pIdx = line.indexOf(p.name, line.indexOf('('));
+                            let pIdx = seg.innerOffset + p.nameOffset;
                             let inferred = inferTypeFromDefault(p.default);
-                            if (pIdx !== -1 && inferred) {
+                            if (inferred) {
                                 hints.push({
                                     position: Position.create(i, pIdx + p.name.length),
                                     label: `:${inferred}`,
                                     kind: InlayHintKind.Type,
                                     paddingLeft: false,
                                     paddingRight: false,
-                                    tooltip: `参数 ${p.name} 缺少类型。根据默认值推导为 ${inferred}；请显式写出类型。`
+                                    tooltip: `参数 ${p.name} 缺少类型。根据默认值推导为 ${inferred}；建议写 ${p.name}: ${inferred}。`
                                 });
                             }
                         }
@@ -1034,8 +1007,8 @@ connection.languages.inlayHint.on(
             if (settings.inlayHints.showConstantTypes) {
                 let inClass = classBraceLevel >= 0;
                 let constMatch = inClass
-                    ? line.match(/^\s*(?:public|protected|private)\s+([A-Z]\w*)\s*=\s*([^;]+);/)
-                    : line.match(/^\s*(?:const\s+)?([A-Z]\w*)\s*=\s*([^;]+);/);
+                    ? line.match(/^\s*(?:(?:public|protected|private|static)\s+)*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*([^;]+);/)
+                    : line.match(/^\s*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*([^;]+);/);
                 if (constMatch) {
                     let beforeEq = line.substring(0, line.indexOf('='));
                     let hasType = beforeEq.includes(':') ||
@@ -1201,85 +1174,11 @@ connection.languages.inlayHint.on(
     }
 );
 
-// 解析函数参数字符串，返回 {name, type?, default?} 数组
-function parseParams(paramsStr: string): { name: string; type?: string; default?: string }[] {
-    let result: { name: string; type?: string; default?: string }[] = [];
-    if (!paramsStr.trim()) return result;
-
-    // 简单分割（不处理嵌套默认值中的逗号，可接受）
-    let parts = splitParams(paramsStr);
-    for (let part of parts) {
-        let trimmed = part.trim();
-        if (!trimmed) continue;
-
-        // 跳过尾部逗号
-        if (trimmed === ',') continue;
-
-        // 默认值
-        let defaultVal: string | undefined;
-        let eqIdx = trimmed.indexOf('=');
-        if (eqIdx !== -1) {
-            defaultVal = trimmed.substring(eqIdx + 1).trim();
-            trimmed = trimmed.substring(0, eqIdx).trim();
-        }
-
-        // 可变参数 ...
-        if (trimmed.startsWith('...')) {
-            trimmed = trimmed.substring(3).trim();
-        }
-
-        // 引用 &
-        if (trimmed.startsWith('&')) {
-            trimmed = trimmed.substring(1).trim();
-        }
-
-        // 属性提升 public/private/protected
-        let visibilityMatch = trimmed.match(/^(public|private|protected)\s+(.+)$/);
-        if (visibilityMatch) {
-            trimmed = visibilityMatch[2].trim();
-        }
-
-        // 现在 trimmed 形如 "int $x" 或 "$x"
-        let tokens = trimmed.split(/\s+/);
-        if (tokens.length >= 2) {
-            // 有类型
-            result.push({ name: tokens[tokens.length - 1], type: tokens.slice(0, -1).join(' ') });
-        } else if (tokens.length === 1) {
-            // 无类型
-            result.push({ name: tokens[0], default: defaultVal });
-        }
-    }
-    return result;
-}
-
-// 按顶层逗号分割参数（处理嵌套括号/字符串）
-function splitParams(s: string): string[] {
-    let result: string[] = [];
-    let depth = 0;
-    let inString: '"' | "'" | null = null;
-    let escape = false;
-    let current = '';
-    for (let i = 0; i < s.length; i++) {
-        let ch = s[i];
-        if (escape) { escape = false; current += ch; continue; }
-        if (ch === '\\') { escape = true; current += ch; continue; }
-        if (inString) {
-            current += ch;
-            if (ch === inString) inString = null;
-            continue;
-        }
-        if (ch === '"' || ch === "'") { inString = ch; current += ch; continue; }
-        if (ch === '(' || ch === '[' || ch === '{') { depth++; current += ch; continue; }
-        if (ch === ')' || ch === ']' || ch === '}') { depth--; current += ch; continue; }
-        if (ch === ',' && depth === 0) {
-            result.push(current);
-            current = '';
-            continue;
-        }
-        current += ch;
-    }
-    if (current.trim()) result.push(current);
-    return result;
+// 解析函数参数字符串（共用 tinyphp-parser 的 name-first / 兼容旧式解析器）
+function parseParams(paramsStr: string): { name: string; type?: string; default?: string; nameOffset: number }[] {
+    return TinyPHP.parseParamItems(paramsStr).map(p => ({
+        name: p.name, type: p.type, default: p.default, nameOffset: p.nameOffset
+    }));
 }
 
 // 从默认值推导类型
@@ -1758,9 +1657,9 @@ function findTopLevelTernary(code: string): [string, string, string] | null {
     return [cond, thenExpr, elseExpr];
 }
 
-// 规范只定义预定义常量 TPHP_VERSION（07.常量），其余标识符不做类型推断
+// 预定义常量（07.常量）：均为 string 类型
 function inferConstantType(name: string): string | null {
-    if (name === 'TPHP_VERSION') return 'string';
+    if (['TPHP_VERSION', 'TPHP_ROOT', 'TPHP_LIB', 'TPHP_USE', 'TPHP_VENDOR', 'PATH_SEP', 'TPHP_OS', 'TPHP_ARCH'].includes(name)) return 'string';
     if (name === 'true' || name === 'false') return 'bool';
     return null;
 }

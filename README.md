@@ -21,16 +21,16 @@ VS Code IDE 插件，为 TinyPHP 语言提供全面的开发体验支持。
 
 ### 智能感知 (IntelliSense)
 
-- **自动补全**: 规范内关键字、类型、10 个内置函数（`print`/`println`/`printf`/`error`/`strval`/`intval`/`floatval`/`boolval` + C 桥接 `cStr`/`strFromC`）与代码片段
-- **悬停信息**: 内置函数、关键字、类型文档
+- **自动补全**: 规范内关键字、类型、13 个内置函数（`print`/`println`/`printf`/`error`/`panic`/`strval`/`intval`/`floatval`/`boolval`/`cStr`/`strFromC`/`cAlloc`/`cFree`）、8 个预定义常量与 name-first 代码片段
+- **悬停信息**: 内置函数、关键字、类型与预定义常量文档
 - **签名帮助**: 内置函数参数提示
-- **代码片段**: 规范内模板（main、function、struct、for、match、or、pipe 等）
+- **代码片段**: 规范内模板（main、function、fn、struct、classc、for、match、or、panic 等，参数与成员均为 `$name: type` name-first 写法）
 
 ### 诊断 (Diagnostics)
 
 - 提示规范外写法（PHP 标签、`while`/`foreach`/`switch`/`try`/`trait`/`yield`、规范外运算符等）
 - 类型边界检查：`?` 紧贴类型、禁止 `?void` / `!?int`、常量不可可空
-- 参数类型必填、常量名首字母大写、无类型无值的变量
+- 参数类型必填（`$name: type`）、引用/可变参数组合约束、无类型无值的变量；兼容期旧式 `type $name` 参数与编译器一致仅提示弃用 Warning（每参数列表至多一条）
 - 大括号不匹配与未使用变量/常量检查
 
 ### 代码导航

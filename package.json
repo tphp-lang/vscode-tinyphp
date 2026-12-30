@@ -2,7 +2,7 @@
     "name": "vscode-tinyphp",
     "displayName": "TinyPHP",
     "description": "TinyPHP language support for Visual Studio Code — syntax highlighting, diagnostics, autocomplete, and code navigation",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "publisher": "tinyphp",
     "repository": {
         "type": "git",
@@ -188,7 +188,7 @@
         "watch": "webpack --mode development --watch",
         "compile": "tsc -b && tsc -p server/tsconfig.json",
         "lint": "tslint -p tsconfig.json",
-        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js && node test/test-tokenize.js && node test/test-custom-docs.js && node test/test-hover-docs.js && node test/test-comment-diagnostics.js"
+        "test": "node test/test-grammar.js && node test/test-diagnostics.js && node test/test-chapters.js && node test/test-inlayhints.js && node test/test-tokenize.js && node test/test-custom-docs.js && node test/test-hover-docs.js && node test/test-comment-diagnostics.js && node test/test-name-first.js"
     },
     "devDependencies": {
         "@types/node": "^20.0.0",

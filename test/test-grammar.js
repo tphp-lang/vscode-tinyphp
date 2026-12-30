@@ -87,7 +87,7 @@ const retType = patternFor('type-declarations', '(!|\\?)?');
 assert(retType && new RegExp(retType.match).test('): !void {'), ': !void 可匹配');
 assert(retType && new RegExp(retType.match).test('): ?int {'), ': ?int 可匹配');
 
-const constDecl = patternFor('constant-declarations', '[A-Z][A-Za-z0-9_]*');
+const constDecl = patternFor('constant-declarations', '[A-Za-z_][A-Za-z0-9_]*');
 assert(constDecl && new RegExp(constDecl.match).test('const NAME:string = "x";'), '常量 [const] NAME[:Type] 可匹配');
 
 const memberConst = patternFor('type-declarations', '(const)');
@@ -109,7 +109,7 @@ for (const bad of ['trait', 'foreach', 'while', 'switch', 'try', 'throw', 'echo'
 for (const bad of ['list(', 'C->', '#include', '??', '<?php']) {
     assert(!snippetText.includes(bad), `片段不含 ${bad}`, '仍有片段使用规范外语法');
 }
-assert(snippets['Typed function'].body.join('\n').includes('${2:int} \\$${3:value}'), '函数片段含强制参数类型');
+assert(snippets['Typed function'].body.join('\n').includes('\\$${2:value}: ${3:int}'), '函数片段为 name-first 强制参数类型 $value: int');
 assert(snippets['Typed variable'].body.includes('\\$${1:name}:${2:int}'), '变量片段用冒号标注类型');
 
 console.log(`\n${'='.repeat(50)}`);

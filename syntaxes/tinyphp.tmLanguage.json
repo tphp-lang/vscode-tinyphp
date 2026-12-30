@@ -329,7 +329,28 @@
                     }
                 },
                 {
-                    "comment": "函数参数：type $name / type &$name / ...type $name / &T $p 指针 / cfun(...): R $cb / weak<T> $w（04.函数 §参数、18.与C互操作、14.可空类型）",
+                    "comment": "新式函数参数（name-first，04.函数）：$name: type / ...$args: type / &$x: T 引用 / $p: &T 指针 / $cb: fn(...): R / $cb: cfun(...): R",
+                    "match": "(\\(|,)\\s*(\\.\\.\\.)?\\s*(&)?\\s*(\\$[A-Za-z_][A-Za-z0-9_]*)\\s*(:)\\s*(weak\\s*<\\s*(?:\\\\)?[A-Za-z_][A-Za-z0-9_\\\\]*\\s*>|(?:\\??&)?\\([^)]*\\)\\[\\]|(?:\\??&)?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*|fn\\s*\\([^)]*\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_\\\\]*|\\??cfun\\s*\\([^)]*\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_\\\\]*)",
+                    "captures": {
+                        "1": { "name": "punctuation.separator.parameter.tinyphp" },
+                        "2": { "name": "keyword.operator.variadic.tinyphp" },
+                        "3": { "name": "keyword.operator.reference.tinyphp" },
+                        "4": { "name": "variable.other.php" },
+                        "5": { "name": "punctuation.separator.type.tinyphp" },
+                        "6": { "name": "entity.name.type.class.php" }
+                    }
+                },
+                {
+                    "comment": "新式成员属性/局部类型标注：$name: type [= 值]（03.变量、12.类，$ 开头即属性/变量）",
+                    "match": "(\\$[A-Za-z_][A-Za-z0-9_]*)\\s*(:)\\s*(weak\\s*<\\s*(?:\\\\)?[A-Za-z_][A-Za-z0-9_\\\\]*\\s*>|(?:\\??&)?\\([^)]*\\)\\[\\]|(?:\\??&)?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*|fn\\s*\\([^)]*\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_\\\\]*|\\??cfun\\s*\\([^)]*\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_\\\\]*)(?=\\s*(?:=|;|,|\\)))",
+                    "captures": {
+                        "1": { "name": "variable.other.php" },
+                        "2": { "name": "punctuation.separator.type.tinyphp" },
+                        "3": { "name": "entity.name.type.class.php" }
+                    }
+                },
+                {
+                    "comment": "旧式兼容期函数参数：type $name / type &$name / ...type $name（04.函数，兼容但编译器发弃用警告）",
                     "match": "(\\(|,)\\s*(\\.\\.\\.)?\\s*(weak\\s*<\\s*(?:\\\\)?[A-Za-z_][A-Za-z0-9_\\\\]*\\s*>|(?:\\??&)?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*|\\??cfun\\s*\\([^)]*\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_\\\\]*)\\s*(&)?\\s*(\\$[A-Za-z_][A-Za-z0-9_]*)",
                     "captures": {
                         "1": { "name": "punctuation.separator.parameter.tinyphp" },
@@ -367,7 +388,17 @@
                     }
                 },
                 {
-                    "comment": "类常量：[可见性] [type] [const] NAME = value（12.类、07.常量），类型与 const 均可省略",
+                    "comment": "新式成员/局部常量：[可见性] [static] [const] 名字[:Type] = value（07.常量、12.类；const 可选、首字母大小写不限）",
+                    "match": "^(?!\\s*(?:else|case|return|if|for|match)\\b)\\s*((?:public|protected|private|static)\\s+)?(?:(const)\\s+)?([A-Za-z_]\\w*)\\s*(?::\\s*([A-Za-z_]\\w*(?:\\[\\])*)|\\s+[A-Za-z_]\\w*\\s*)?(?=\\s*=(?![=>]))",
+                    "captures": {
+                        "1": { "name": "storage.modifier.tinyphp" },
+                        "2": { "name": "storage.modifier.tinyphp" },
+                        "3": { "name": "constant.other.tinyphp" },
+                        "4": { "name": "entity.name.type.class.php" }
+                    }
+                },
+                {
+                    "comment": "兼容旧式类常量：public type NAME = value",
                     "match": "^\\s*(public|protected|private)?\\s*(?:(\\??(?:bool|string|i8|i16|i32|i64|u8|u16|u32|u64|int|float|f32|f64|voidptr|[A-Z_][A-Za-z0-9_\\\\]*)(?:\\[\\])*)\\s+)?(?:(const)\\s+)?([A-Z][A-Za-z0-9_]*)\\s*(?==)",
                     "captures": {
                         "1": { "name": "storage.modifier.tinyphp" },
@@ -443,8 +474,8 @@
         "constant-declarations": {
             "patterns": [
                 {
-                    "comment": "[const] NAME[:Type] [= value]; — 普通常量，const 可省略（07.常量）",
-                    "match": "^\\s*(const)?\\s*([A-Z][A-Za-z0-9_]*)\\s*(?:(:)\\s*([A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*))?\\s*(?==)",
+                    "comment": "[const] 名字[:Type] [= value]; — 普通常量，const 可省略，首字母大小写不限（07.常量）",
+                    "match": "^(?!\\s*(?:else|case|return|if|for|match)\\b)\\s*(const)?\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(?:(:)\\s*([A-Za-z_][A-Za-z0-9_\\\\]*(?:\\[\\])*))?\\s*(?==(?![>]))",
                     "captures": {
                         "1": { "name": "storage.modifier.tinyphp" },
                         "2": { "name": "constant.other.tinyphp" },
@@ -497,7 +528,7 @@
         "constants": {
             "patterns": [
                 { "name": "constant.language.tinyphp", "match": "\\b(true|false|null)\\b" },
-                { "name": "support.constant.tinyphp", "match": "\\bTPHP_VERSION\\b" },
+                { "name": "support.constant.tinyphp", "match": "\\b(TPHP_VERSION|TPHP_ROOT|TPHP_LIB|TPHP_USE|TPHP_VENDOR|PATH_SEP|TPHP_OS|TPHP_ARCH)\\b" },
                 {
                     "comment": "全大写标识符 = 常量（07.常量）：LEGS / NAME / static::LEGS；排除 C_ 句柄（类型，18.与C互操作）",
                     "name": "constant.other.tinyphp",

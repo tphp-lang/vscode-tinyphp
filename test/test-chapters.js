@@ -78,8 +78,8 @@ const forbidden = [
     /(?<=[:,(=])\s*\?\s+(?=[A-Za-z_(])/,
     /\bfunction\s+(__construct|__destruct)\s*\([^)]*\)\s*:/,
     /\bstruct\s+[A-Za-z_]\w*\s+extends\b/,
-    /\bconst\s+[A-Z]\w*\s*:\s*\?/,
-    /^\s*(?:const\s+)?[a-z]\w*\s*(?::[^=;]+)?=(?!>)/,
+    /\bconst\s+[A-Za-z_]\w*\s*:\s*\?/,
+    /^\s*else\s*=(?![=>])/,
     /^\s*namespace\s+[\w\\]+\s*\{/,
     /\?[A-Za-z_][\w\\]*(?:\[\])*\s*&\s*\$/,
     /&\s*\.\.\.\s*\$|\.\.\.\s*[A-Za-z_][\w\\]*\s*&/,
@@ -126,13 +126,15 @@ assert(rejectedBySpec('$GLOBALS["x"];'), '不存在全局变量');
 // 04 函数
 chapter(4);
 assert(matches('type-declarations', '(function)\\s+', 'function add(int $a, int $b): int {'), '函数声明可匹配');
-assert(matches('type-declarations', '\\.\\.\\.', 'function f(...int $rest): void {'), '可变参数 ...type $rest 可匹配');
-assert(matches('type-declarations', '(\\(|,)', 'function f(int &$x): void {'), '引用参数 type &$x 可匹配');
-assert(matches('keywords', '(function|fn)', 'fn(int $a): int => $a'), '箭头函数 fn 可匹配');
+assert(matchesAny('type-declarations', '($a: int, ...$rest: string)'), '新式参数与可变参数 $a: int / ...$rest: string 可匹配');
+assert(matchesAny('type-declarations', 'function f(&$x: int): void {'), '新式引用参数 &$x: int 可匹配');
+assert(matchesAny('type-declarations', 'function f(...int $rest): void {'), '旧式兼容可变参数 ...int $rest 仍可高亮');
+assert(matchesAny('type-declarations', 'function f(int &$x): void {'), '旧式兼容引用参数 int &$x 仍可高亮');
+assert(matches('keywords', '(function|fn)', 'fn($a: int): int => $a'), '箭头函数 fn($a: int) 可匹配');
 const builtinBlock = parserSrc.match(/const functionDocs[^=]*=\s*\{([\s\S]*?)\n\};/);
 const builtins = builtinBlock ? [...builtinBlock[1].matchAll(/^\s*'([A-Za-z]+)':\s*\{/gm)].map(m => m[1]) : [];
-assert(JSON.stringify(builtins) === JSON.stringify(['print', 'println', 'printf', 'error', 'strval', 'intval', 'floatval', 'boolval', 'cStr', 'strFromC']),
-    '内置函数 = 04 章 8 个 + 18 章桥接 2 个', JSON.stringify(builtins));
+assert(JSON.stringify(builtins) === JSON.stringify(['print', 'println', 'printf', 'error', 'panic', 'strval', 'intval', 'floatval', 'boolval', 'cStr', 'strFromC', 'cAlloc', 'cFree']),
+    '内置函数 = Builtins::FUNCTIONS 全部 13 个（含 panic / cAlloc / cFree）', JSON.stringify(builtins));
 
 // 05 基本类型
 chapter(5);
@@ -142,7 +144,8 @@ for (const t of ['bool', 'string', 'i8', 'i16', 'i32', 'i64', 'u8', 'u16', 'u32'
     assert(typeRe.test(t), `${t} 是规范内类型`);
 }
 assert(!typeRe.test('mixed') && !typeRe.test('never') && !typeRe.test('callable'), 'mixed/never/callable 不在类型表');
-assert(matches('type-declarations', '\\([^)]*\\)\\[\\]', '): (?int)[] {'), '(?int)[] 返回类型可匹配');
+const retTypePat = grammar.repository['type-declarations'].patterns.find(p => p.comment && p.comment.startsWith('返回类型'));
+assert(retTypePat && new RegExp(retTypePat.match).test('): (?int)[] {'), '(?int)[] 返回类型可匹配');
 assert(rejectedBySpec('function f(): ?void { }'), '?void 被拒绝');
 
 // 06 字符串
@@ -162,10 +165,10 @@ assert(escapePattern && !new RegExp(escapePattern.match).test('\\x41'), '\\x41 �
 
 // 07 常量
 chapter(7);
-assert(matches('constant-declarations', '[A-Z][A-Za-z0-9_]*', 'const NAME:string = "KingBes";'), '普通常量声明可匹配');
-assert(matches('constant-declarations', '[A-Z][A-Za-z0-9_]*', 'PI:f32 = 3.14159;'), '省略 const 的常量可匹配');
+assert(matchesAny('constant-declarations', 'const NAME:string = "KingBes";'), '普通常量声明可匹配');
+assert(matchesAny('constant-declarations', 'PI:f32 = 3.14159;'), '省略 const 的常量可匹配');
 assert(rejectedBySpec('const X:?int = null;'), '常量可空被拒绝');
-assert(rejectedBySpec('name = 1;'), '小写常量名被拒绝');
+assert(!rejectedBySpec('name = 1;'), '小写常量名合法（07.常量：首字母大小写仅风格建议）');
 
 // 08 数组
 chapter(8);
